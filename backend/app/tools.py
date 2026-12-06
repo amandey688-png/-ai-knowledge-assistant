@@ -168,7 +168,10 @@ def get_employee_profile(user, args: NoInput, ctx: TurnContext) -> dict:
 
 def get_leave_balance(user, args: LeaveBalanceInput, ctx: TurnContext) -> dict:
     with db.connect() as conn:
-        return {"unit": "working days", "balances": leave_balances(conn, user["id"], args.leave_type)}
+        balances = leave_balances(conn, user["id"], args.leave_type)
+    # totals are computed here so the model never has to add numbers itself
+    return {"unit": "working days", "balances": balances,
+            "total_available": sum(b["available"] for b in balances)}
 
 
 def list_my_requests(user, args: NoInput, ctx: TurnContext) -> dict:

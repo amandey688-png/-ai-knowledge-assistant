@@ -158,7 +158,7 @@ The manual loop is used instead of the SDK's tool runner because the assignment 
 
 ```bash
 cd backend
-pytest                      # 191 tests, about a minute, no API key needed
+pytest                      # 192 tests, about a minute, no API key needed
 RUN_LIVE=1 pytest tests/test_live.py    # 9 end-to-end tests against the real Claude API (costs a few cents)
 
 cd frontend
@@ -191,6 +191,7 @@ The scripted LLM replaces only `agent.stream_llm`; the tool layer, database, vec
 - **SQLite and embedded Chroma** suit one server. Several instances would need Postgres with pgvector.
 - **Public holidays are not in the working-day count**, only weekends.
 - **Refusal fallbacks are not enabled.** If Claude's safety system declines a request the user sees a short message; there is no automatic retry on another model.
+- **Chat history keeps answers, not raw tool results.** Each past answer carries a note of the tools and sources behind it; the model searches again when a follow-up needs policy text.
 - **Live answers are not deterministic**, so the live tests check tool use and key facts, not exact wording.
 
 ## Submission details

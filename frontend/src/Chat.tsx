@@ -12,13 +12,13 @@ const EXAMPLES = [
 ]
 
 const TOOL_LABELS: Record<string, string> = {
-  search_knowledge_base: 'Searched policy documents',
-  get_employee_profile: 'Looked up your profile',
-  get_leave_balance: 'Checked your leave balance',
-  create_leave_request: 'Prepared a leave request',
-  create_ticket: 'Prepared a ticket',
-  list_my_requests: 'Listed your requests',
-  draft_email: 'Drafted an email',
+  search_knowledge_base: 'Policy document search',
+  get_employee_profile: 'Your profile lookup',
+  get_leave_balance: 'Leave balance check',
+  create_leave_request: 'Leave request',
+  create_ticket: 'Support ticket',
+  list_my_requests: 'Your requests list',
+  draft_email: 'Email draft',
 }
 const STATUS_LABELS: Record<string, string> = {
   running: 'running',

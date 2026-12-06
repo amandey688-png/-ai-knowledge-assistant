@@ -25,6 +25,7 @@ def test_leave_balance_matches_the_database():
     assert status == "ok"
     casual = next(b for b in result["balances"] if b["leave_type"] == "casual")
     assert casual == {"leave_type": "casual", "entitled": 12, "used": 3, "pending": 0, "available": 9}
+    assert result["total_available"] == 27, "the total is computed by the tool, not by the model"
 
 
 def test_leave_balance_for_one_type():

@@ -124,3 +124,15 @@ def test_my_requests_page_shows_created_items(client, llm):
     client.post(f"/api/actions/{action['id']}/confirm", headers=headers(PRIYA))
     mine = client.get("/api/my/requests", headers=headers(PRIYA)).json()
     assert mine["tickets"][0]["title"] == "Laptop not charging" and mine["tickets"][0]["status"] == "open"
+
+
+def test_follow_up_sees_which_tools_and_sources_backed_the_earlier_answer(client, llm):
+    """Without this the model cannot tell a grounded earlier answer from a guess and retracts it."""
+    seen = llm([call("search_knowledge_base", {"query": "casual leave days per year"})],
+               [say("You get 12 days of casual leave per year [1].")],
+               [say("Yes.")])
+    first = done(chat(client, PRIYA, "How many casual leaves do I get?"))
+    chat(client, PRIYA, "Are you sure?", first["conversation_id"])
+    follow_up = seen[-1]["messages"][-1]["content"]
+    assert "[System event] The answer above was based on these tool calls: search_knowledge_base (ok)." in follow_up
+    assert "[1] Leave Policy, 2. Casual leave" in follow_up and follow_up.endswith("Are you sure?")
