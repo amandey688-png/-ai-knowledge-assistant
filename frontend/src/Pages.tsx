@@ -43,14 +43,13 @@ const LABELS: Record<string, string> = {
 }
 const FORMATS: Record<string, string> = { pdf: 'PDF', docx: 'Word', txt: 'Text', md: 'Text' }
 const Pill = ({ value }: { value: string }) => <span className={'pill ' + value}>{LABELS[value] ?? value.replace('_', ' ')}</span>
-const Live = () => <span className="live" title="This page updates by itself every few seconds">Live</span>
 
 /** Shows a document's text: lines starting with # are headings, lines starting with - are list items. */
 function DocumentReader({ id, onClose }: { id: number; onClose: () => void }) {
   const { data, error, loading } = useLoad<{ title: string; content: string; uploaded_at: string }>(`/documents/${id}/content`)
   return (
     <section className="panel reader" aria-label="Document">
-      <div className="row"><h2>{data?.title ?? 'Document'}</h2><Live /><span style={{ flex: 1 }} />
+      <div className="row"><h2>{data?.title ?? 'Document'}</h2><span style={{ flex: 1 }} />
         <button className="btn small" onClick={onClose}>Close</button></div>
       <Status loading={loading} error={error}>
         {data && <p className="muted small">Last updated {when(data.uploaded_at)}</p>}
@@ -180,7 +179,7 @@ export function Documents({ user }: { user: User }) {
 
   return (
     <main className="page">
-      <div className="row"><h1>Documents</h1><Live /></div>
+      <div className="row"><h1>Documents</h1></div>
       <p className="muted">These are the company documents the assistant answers from. Open any of them to read it.</p>
       {user.is_admin ? (
         <div className="panel upload">
@@ -271,7 +270,7 @@ export function MyRequests() {
   const { data, error, loading } = useLoad<Mine>('/my/requests')
   return (
     <main className="page">
-      <div className="row"><h1>My requests</h1><Live /></div>
+      <div className="row"><h1>My requests</h1></div>
       <p className="muted">Your leave, tickets and email drafts. This page updates by itself when anything changes.</p>
       <Status loading={loading} error={error}>
         {data && <>
