@@ -55,6 +55,8 @@ By default the app stores everything in local files (SQLite and Chroma). With `D
 2. In Supabase open **Connect → Direct → Session pooler**, copy the URI, put your database password in it, and set it as `DATABASE_URL` in `backend/.env`. Or copy only the password and run `python scripts/set_db_password.py`, which writes it into the existing line and tests the connection.
 3. Run `python -m app.seed` (loads the sample documents into Supabase) and start the backend.
 
+The SQL file and `python -m app.seed` also add sample activity for every employee (past leave requests, tickets, email drafts, chats and log entries), so My requests, the chat list and the Admin view are not empty. It is skipped when requests already exist.
+
 The same SQL runs on both databases; `backend/app/db.py` and the store functions in `backend/app/rag.py` hold the only differences. Embeddings are computed locally by the same model in both modes. Tests always run on SQLite and never touch Supabase.
 
 ### The API key never goes to Git

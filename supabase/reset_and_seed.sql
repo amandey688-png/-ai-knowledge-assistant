@@ -168,12 +168,12 @@ ALTER TABLE document_files ENABLE ROW LEVEL SECURITY;
 
 -- 3. Demo data
 INSERT INTO employees (id, name, email, department, role, manager_id, is_admin, joined_on, password_hash) VALUES
-  (1, 'Anita Rao', 'anita.rao@meridianworks.example', 'HR', 'HR Head', NULL, 1, '2019-04-01', 'a5227aed49e6a5f615e5be6c86917f80$6aa7ef1b3f268bdb7c57189939adb2014d4fa17c116dfcf50a8c9e1006f679379f73414f6daea322ed310ce49b68b1fdd8ab73b241d195506b5bacfb84a3e4a1'),
-  (2, 'Rahul Mehta', 'rahul.mehta@meridianworks.example', 'Operations', 'Operations Manager', 1, 0, '2020-08-17', 'a5227aed49e6a5f615e5be6c86917f80$6aa7ef1b3f268bdb7c57189939adb2014d4fa17c116dfcf50a8c9e1006f679379f73414f6daea322ed310ce49b68b1fdd8ab73b241d195506b5bacfb84a3e4a1'),
-  (3, 'Priya Sharma', 'priya.sharma@meridianworks.example', 'Operations', 'Operations Executive', 2, 0, '2023-02-06', 'a5227aed49e6a5f615e5be6c86917f80$6aa7ef1b3f268bdb7c57189939adb2014d4fa17c116dfcf50a8c9e1006f679379f73414f6daea322ed310ce49b68b1fdd8ab73b241d195506b5bacfb84a3e4a1'),
-  (4, 'Arjun Nair', 'arjun.nair@meridianworks.example', 'IT', 'IT Lead', 1, 0, '2021-01-11', 'a5227aed49e6a5f615e5be6c86917f80$6aa7ef1b3f268bdb7c57189939adb2014d4fa17c116dfcf50a8c9e1006f679379f73414f6daea322ed310ce49b68b1fdd8ab73b241d195506b5bacfb84a3e4a1'),
-  (5, 'Sneha Iyer', 'sneha.iyer@meridianworks.example', 'IT', 'IT Support Engineer', 4, 0, '2024-06-03', 'a5227aed49e6a5f615e5be6c86917f80$6aa7ef1b3f268bdb7c57189939adb2014d4fa17c116dfcf50a8c9e1006f679379f73414f6daea322ed310ce49b68b1fdd8ab73b241d195506b5bacfb84a3e4a1'),
-  (6, 'Karan Patel', 'karan.patel@meridianworks.example', 'HR', 'HR Executive', 1, 0, '2025-09-15', 'a5227aed49e6a5f615e5be6c86917f80$6aa7ef1b3f268bdb7c57189939adb2014d4fa17c116dfcf50a8c9e1006f679379f73414f6daea322ed310ce49b68b1fdd8ab73b241d195506b5bacfb84a3e4a1');
+  (1, 'Anita Rao', 'anita.rao@meridianworks.example', 'HR', 'HR Head', NULL, 1, '2019-04-01', 'ebf301d4b66a134c928a5ba90d6de93e$8746bc8a4538fce51f303e480cccc9cf57c7271d38e02211d39e09bcb4c72a13da6a8eed88392a759b1221e08333c047834abec405c577a1913279fc4e919876'),
+  (2, 'Rahul Mehta', 'rahul.mehta@meridianworks.example', 'Operations', 'Operations Manager', 1, 0, '2020-08-17', 'ebf301d4b66a134c928a5ba90d6de93e$8746bc8a4538fce51f303e480cccc9cf57c7271d38e02211d39e09bcb4c72a13da6a8eed88392a759b1221e08333c047834abec405c577a1913279fc4e919876'),
+  (3, 'Priya Sharma', 'priya.sharma@meridianworks.example', 'Operations', 'Operations Executive', 2, 0, '2023-02-06', 'ebf301d4b66a134c928a5ba90d6de93e$8746bc8a4538fce51f303e480cccc9cf57c7271d38e02211d39e09bcb4c72a13da6a8eed88392a759b1221e08333c047834abec405c577a1913279fc4e919876'),
+  (4, 'Arjun Nair', 'arjun.nair@meridianworks.example', 'IT', 'IT Lead', 1, 0, '2021-01-11', 'ebf301d4b66a134c928a5ba90d6de93e$8746bc8a4538fce51f303e480cccc9cf57c7271d38e02211d39e09bcb4c72a13da6a8eed88392a759b1221e08333c047834abec405c577a1913279fc4e919876'),
+  (5, 'Sneha Iyer', 'sneha.iyer@meridianworks.example', 'IT', 'IT Support Engineer', 4, 0, '2024-06-03', 'ebf301d4b66a134c928a5ba90d6de93e$8746bc8a4538fce51f303e480cccc9cf57c7271d38e02211d39e09bcb4c72a13da6a8eed88392a759b1221e08333c047834abec405c577a1913279fc4e919876'),
+  (6, 'Karan Patel', 'karan.patel@meridianworks.example', 'HR', 'HR Executive', 1, 0, '2025-09-15', 'ebf301d4b66a134c928a5ba90d6de93e$8746bc8a4538fce51f303e480cccc9cf57c7271d38e02211d39e09bcb4c72a13da6a8eed88392a759b1221e08333c047834abec405c577a1913279fc4e919876');
 
 INSERT INTO leave_balances (employee_id, leave_type, entitled, used) VALUES
   (1, 'casual', 12, 5),
@@ -194,6 +194,82 @@ INSERT INTO leave_balances (employee_id, leave_type, entitled, used) VALUES
   (6, 'casual', 12, 1),
   (6, 'sick', 10, 0),
   (6, 'earned', 18, 0);
+
+-- 4. Sample activity for every employee, so My requests and the Admin view have data
+INSERT INTO leave_requests (employee_id, leave_type, start_date, end_date, days, reason, status, created_at) VALUES
+  (1, 'earned', '2026-11-09', '2026-11-11', 3, 'Family function', 'approved', '2026-10-26T10:15:00+00:00'),
+  (2, 'casual', '2026-11-16', '2026-11-17', 2, 'Personal work', 'approved', '2026-11-09T10:15:00+00:00'),
+  (2, 'earned', '2026-12-21', '2026-12-22', 2, 'Year-end travel', 'pending', '2026-12-03T10:15:00+00:00'),
+  (3, 'sick', '2026-10-12', '2026-10-12', 1, 'Fever', 'approved', '2026-10-12T10:15:00+00:00'),
+  (3, 'casual', '2026-11-02', '2026-11-03', 2, 'Family visit', 'approved', '2026-10-27T10:15:00+00:00'),
+  (3, 'earned', '2026-11-23', '2026-11-27', 5, 'Vacation', 'rejected', '2026-11-10T10:15:00+00:00'),
+  (4, 'earned', '2026-10-19', '2026-10-23', 5, 'Vacation', 'approved', '2026-10-01T10:15:00+00:00'),
+  (4, 'casual', '2026-12-18', '2026-12-18', 1, 'School event', 'pending', '2026-12-04T10:15:00+00:00'),
+  (5, 'casual', '2026-11-12', '2026-11-13', 2, 'Wedding in the family', 'approved', '2026-11-02T10:15:00+00:00'),
+  (5, 'earned', '2026-12-28', '2026-12-29', 2, 'Travel', 'pending', '2026-12-05T10:15:00+00:00'),
+  (6, 'casual', '2026-12-24', '2026-12-24', 1, 'Personal work', 'pending', '2026-12-05T10:15:00+00:00');
+
+INSERT INTO tickets (employee_id, category, priority, title, description, status, created_at) VALUES
+  (3, 'IT', 'medium', 'VPN keeps disconnecting', 'The VPN drops every few minutes when working from home.', 'in_progress', '2026-12-01T10:15:00+00:00'),
+  (3, 'Operations', 'low', 'Access card not working at the side gate', 'My card opens the main door but not the side gate.', 'closed', '2026-11-18T10:15:00+00:00'),
+  (2, 'IT', 'high', 'Shared drive is read-only', 'The Operations shared drive does not let the team save files.', 'open', '2026-12-04T10:15:00+00:00'),
+  (4, 'HR', 'low', 'Update my emergency contact', 'Please update the emergency contact number on my profile.', 'closed', '2026-11-20T10:15:00+00:00'),
+  (5, 'IT', 'medium', 'Second monitor request', 'Requesting a second monitor for support dashboards.', 'open', '2026-12-02T10:15:00+00:00'),
+  (6, 'HR', 'medium', 'Salary slip for November is missing', 'I cannot see my November salary slip in the portal.', 'in_progress', '2026-12-03T10:15:00+00:00'),
+  (1, 'Operations', 'low', 'Meeting room projector is dim', 'The projector in room 2B is hard to read.', 'open', '2026-12-05T10:15:00+00:00');
+
+INSERT INTO email_drafts (employee_id, to_email, subject, body, created_at) VALUES
+  (3, 'rahul.mehta@meridianworks.example', 'VPN issue while working from home', 'Hi Rahul,
+
+My VPN keeps disconnecting when I work from home. I have raised an IT ticket and will keep you posted.
+
+Thanks,
+Priya', '2026-12-01T10:15:00+00:00'),
+  (2, 'anita.rao@meridianworks.example', 'Leave on 21 and 22 December', 'Hi Anita,
+
+I have applied for earned leave on 21 and 22 December for year-end travel. Please approve when you can.
+
+Thanks,
+Rahul', '2026-12-03T10:15:00+00:00');
+
+INSERT INTO tool_logs (employee_id, tool_name, input, output, status, duration_ms, ts) VALUES
+  (3, 'search_knowledge_base', '{"query": "casual leave entitlement"}', '{"results": 2}', 'ok', 412, '2026-12-01T10:15:00+00:00'),
+  (3, 'create_ticket', '{"category": "IT", "priority": "medium", "title": "VPN keeps disconnecting"}', '{"status": "pending_confirmation"}', 'pending_confirmation', 38, '2026-12-01T10:15:00+00:00'),
+  (3, 'confirm:create_ticket', '{"action_id": 1}', '{"ticket_id": 1}', 'confirmed', 51, '2026-12-01T10:15:00+00:00'),
+  (3, 'draft_email', '{"subject": "VPN issue while working from home"}', '{"draft_id": 1}', 'ok', 44, '2026-12-01T10:15:00+00:00'),
+  (2, 'get_leave_balance', '{}', '{"total_available": 28}', 'ok', 29, '2026-12-03T10:15:00+00:00'),
+  (2, 'create_leave_request', '{"leave_type": "earned", "start_date": "2026-12-21", "end_date": "2026-12-22"}', '{"status": "pending_confirmation"}', 'pending_confirmation', 47, '2026-12-03T10:15:00+00:00'),
+  (2, 'confirm:create_leave_request', '{"action_id": 2}', '{"leave_request_id": 3}', 'confirmed', 63, '2026-12-03T10:15:00+00:00'),
+  (4, 'create_leave_request', '{"leave_type": "casual", "start_date": "2026-12-19", "end_date": "2026-12-19"}', '{"error": "2026-12-19 is not a working day."}', 'rejected', 21, '2026-12-04T10:15:00+00:00'),
+  (5, 'search_knowledge_base', '{"query": "hotel limit per night"}', '{"results": 1}', 'ok', 388, '2026-12-05T10:15:00+00:00'),
+  (6, 'list_my_requests', '{}', '{"leave_requests": 1, "tickets": 1}', 'ok', 33, '2026-12-05T10:15:00+00:00'),
+  (1, 'admin:upload_document', '{"filename": "leave_policy.md"}', '{"chunks": 9, "version": 1}', 'ok', 0, '2026-12-06T10:15:00+00:00');
+
+INSERT INTO conversations (id, employee_id, title, created_at) VALUES
+  (1, 1, 'What is the limit for accepting gifts from vendors?', '2026-12-02T10:15:00+00:00'),
+  (2, 2, 'What is the hotel limit per night when I travel to Mumbai?', '2026-12-03T10:15:00+00:00'),
+  (3, 3, 'How many casual leaves am I entitled to in a year?', '2026-11-30T10:15:00+00:00'),
+  (4, 3, 'Do I need a medical certificate for sick leave?', '2026-12-01T10:15:00+00:00'),
+  (5, 4, 'How often do I have to change my password?', '2026-12-04T10:15:00+00:00'),
+  (6, 5, 'What is the hotel limit for international travel?', '2026-12-05T10:15:00+00:00'),
+  (7, 6, 'When will I get my employee ID card?', '2026-12-05T10:15:00+00:00');
+SELECT setval(pg_get_serial_sequence('conversations', 'id'), (SELECT MAX(id) FROM conversations));
+
+INSERT INTO messages (conversation_id, role, content, meta, created_at) VALUES
+  (1, 'user', 'What is the limit for accepting gifts from vendors?', '{}', '2026-12-02T10:15:00+00:00'),
+  (1, 'assistant', 'You can accept a gift from a vendor only if it is worth INR 2,000 or less per occasion [1]. Anything above that must be declined or handed to the Compliance team, and cash or gift cards can never be accepted [1].', '{"sources": [{"n": 1, "document": "Code of Conduct", "section": "2. Gifts and hospitality", "page": null, "text": "Employees may accept gifts from vendors, customers or partners only when the value is INR 2,000 or less per occasion. Any gift above INR 2,000 must be declined or handed to the Compliance team. Cash and cash equivalents such as gift cards can never be accepted, whatever the amount."}], "tools": [{"name": "search_knowledge_base", "status": "ok"}], "drafts": [], "actions": []}', '2026-12-02T10:15:00+00:00'),
+  (2, 'user', 'What is the hotel limit per night when I travel to Mumbai?', '{}', '2026-12-03T10:15:00+00:00'),
+  (2, 'assistant', 'Mumbai is a metro city, so hotel stays are reimbursed up to INR 6,000 per night [1]. In non-metro cities the limit is INR 4,000 per night [1].', '{"sources": [{"n": 1, "document": "Travel And Reimbursement Policy", "section": "3 Hotel accommodation", "page": 1, "text": "Hotel stays are reimbursed up to INR 6,000 per night in metro cities (Mumbai, Delhi, Bengaluru, Chennai, Kolkata, Hyderabad) and up to INR 4,000 per night in all other cities. For international travel the hotel limit is USD 180 per night."}], "tools": [{"name": "search_knowledge_base", "status": "ok"}], "drafts": [], "actions": []}', '2026-12-03T10:15:00+00:00'),
+  (3, 'user', 'How many casual leaves am I entitled to in a year?', '{}', '2026-11-30T10:15:00+00:00'),
+  (3, 'assistant', 'You are entitled to 12 days of casual leave per leave year [1].', '{"sources": [{"n": 1, "document": "Leave Policy", "section": "2. Casual leave", "page": null, "text": "Every employee is entitled to 12 days of casual leave per leave year. Casual leave is meant for short personal needs."}], "tools": [{"name": "search_knowledge_base", "status": "ok"}], "drafts": [], "actions": []}', '2026-11-30T10:15:00+00:00'),
+  (4, 'user', 'Do I need a medical certificate for sick leave?', '{}', '2026-12-01T10:15:00+00:00'),
+  (4, 'assistant', 'Only if the sick leave is longer than 2 consecutive working days [1].', '{"sources": [{"n": 1, "document": "Leave Policy", "section": "3. Sick leave", "page": null, "text": "A medical certificate is required for sick leave longer than 2 consecutive working days."}], "tools": [{"name": "search_knowledge_base", "status": "ok"}], "drafts": [], "actions": []}', '2026-12-01T10:15:00+00:00'),
+  (5, 'user', 'How often do I have to change my password?', '{}', '2026-12-04T10:15:00+00:00'),
+  (5, 'assistant', 'Every 90 days. Passwords must also be at least 12 characters long and must never be shared [1].', '{"sources": [{"n": 1, "document": "IT Usage Policy", "section": "Passwords and sign-in", "page": null, "text": "Passwords must be at least 12 characters long and must be changed every 90 days. Passwords must never be shared."}], "tools": [{"name": "search_knowledge_base", "status": "ok"}], "drafts": [], "actions": []}', '2026-12-04T10:15:00+00:00'),
+  (6, 'user', 'What is the hotel limit for international travel?', '{}', '2026-12-05T10:15:00+00:00'),
+  (6, 'assistant', 'For international travel the hotel limit is USD 180 per night [1].', '{"sources": [{"n": 1, "document": "Travel And Reimbursement Policy", "section": "3 Hotel accommodation", "page": 1, "text": "Hotel stays are reimbursed up to INR 6,000 per night in metro cities (Mumbai, Delhi, Bengaluru, Chennai, Kolkata, Hyderabad) and up to INR 4,000 per night in all other cities. For international travel the hotel limit is USD 180 per night."}], "tools": [{"name": "search_knowledge_base", "status": "ok"}], "drafts": [], "actions": []}', '2026-12-05T10:15:00+00:00'),
+  (7, 'user', 'When will I get my employee ID card?', '{}', '2026-12-05T10:15:00+00:00'),
+  (7, 'assistant', 'Your employee ID card is delivered within 5 working days of joining. Your laptop and access card are issued on day one [1].', '{"sources": [{"n": 1, "document": "Onboarding Guide", "section": "1 Your first day", "page": null, "text": "Report to the reception desk at 9:30 AM on your joining date. Carry a government photo ID and your signed offer letter. Your laptop and access card request are issued on day one. Your employee ID card is delivered within 5 working days."}], "tools": [{"name": "search_knowledge_base", "status": "ok"}], "drafts": [], "actions": []}', '2026-12-05T10:15:00+00:00');
 
 -- new employees added later continue after the seeded ids
 SELECT setval(pg_get_serial_sequence('employees', 'id'), (SELECT MAX(id) FROM employees));
