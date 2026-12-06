@@ -1,7 +1,7 @@
 """Knowledge base: parse -> clean -> chunk -> embed -> store, and top-k retrieval.
 
-Embeddings: Chroma's built-in all-MiniLM-L6-v2 (ONNX, runs locally, 384 dimensions).
-Vector store: Chroma, persisted on disk, cosine distance.
+Embeddings: all-MiniLM-L6-v2 (ONNX, runs locally, 384 dimensions).
+Vector store: pgvector in Supabase when DATABASE_URL is set, otherwise Chroma on disk. Cosine distance.
 """
 import io
 import re
@@ -17,8 +17,11 @@ class IngestError(Exception):
 
 
 # ---------- vector store ----------
+# Supabase / Postgres: chunks and embeddings are rows in the `chunks` table (pgvector).
+# SQLite (local development and tests): chunks live in a Chroma folder on disk.
 
 _client = None
+_embedder = None
 
 
 def collection():
@@ -30,8 +33,21 @@ def collection():
         config.COLLECTION, configuration={"hnsw": {"space": "cosine"}})
 
 
+def embed(texts: list[str]) -> list[str]:
+    """Embeds texts with the same local model Chroma uses; returns pgvector literals like '[0.1,0.2]'."""
+    global _embedder
+    if _embedder is None:
+        from chromadb.utils import embedding_functions
+        _embedder = embedding_functions.DefaultEmbeddingFunction()
+    return ["[" + ",".join(f"{float(x):.7f}" for x in vector) + "]" for vector in _embedder(texts)]
+
+
 def reset_index() -> None:
     """Removes every chunk. Used when the documents table has been wiped."""
+    if db.IS_POSTGRES:
+        with db.connect() as conn:
+            conn.execute("DELETE FROM chunks")
+        return
     collection()
     _client.delete_collection(config.COLLECTION)
 
@@ -170,7 +186,7 @@ def safe_filename(name: str) -> str:
 def ingest(filename: str, data: bytes, uploaded_by: int | None) -> dict:
     """Indexes a new document, or replaces the chunks of an existing one with the same name.
 
-    Searchable immediately afterwards: Chroma is queried live, so no restart is needed.
+    Searchable immediately afterwards: the store is queried live, so no restart is needed.
     """
     filename = safe_filename(filename)
     ext = Path(filename).suffix.lower()
@@ -201,23 +217,35 @@ def ingest(filename: str, data: bytes, uploaded_by: int | None) -> dict:
                 "INSERT INTO documents (filename, title, file_type, status, uploaded_by, uploaded_at) "
                 "VALUES (?,?,?,?,?,?)", (filename, title, ext[1:], "indexed", uploaded_by, uploaded_at))
             version = 1
+        ids = [f"{doc_id}:{version}:{i}" for i in range(len(chunks))]
+        # the heading is embedded with the text so short sections still match their topic
+        texts = [f"{title} - {c['section']}\n{c['text']}" for c in chunks]
+        metas = [{"doc_id": doc_id, "document": title, "filename": filename,
+                  "section": c["section"], "page": c["page"] or 0,
+                  "chunk_index": i, "uploaded_at": uploaded_at} for i, c in enumerate(chunks)]
         try:
-            col = collection()
-            col.delete(where={"doc_id": doc_id})
-            col.add(
-                ids=[f"{doc_id}:{version}:{i}" for i in range(len(chunks))],
-                # the heading is embedded with the text so short sections still match their topic
-                documents=[f"{title} - {c['section']}\n{c['text']}" for c in chunks],
-                metadatas=[{"doc_id": doc_id, "document": title, "filename": filename,
-                            "section": c["section"], "page": c["page"] or 0,
-                            "chunk_index": i, "uploaded_at": uploaded_at}
-                           for i, c in enumerate(chunks)],
-            )
+            if db.IS_POSTGRES:
+                vectors = embed(texts)
+            else:
+                col = collection()
+                col.delete(where={"doc_id": doc_id})
+                col.add(ids=ids, documents=texts, metadatas=metas)
         except Exception as exc:
             conn.execute("UPDATE documents SET status='failed', error=?, chunk_count=0 WHERE id=?",
                          ("Vector store error while indexing.", doc_id))
             conn.commit()
             raise IngestError("The vector store failed while indexing this file. Try again.") from exc
+        if db.IS_POSTGRES:
+            # Same transaction as the documents row: a failure rolls back and keeps the old version.
+            conn.execute("DELETE FROM chunks WHERE doc_id = ?", (doc_id,))
+            for chunk_id, text, meta, vector in zip(ids, texts, metas, vectors):
+                conn.execute(
+                    "INSERT INTO chunks (id, doc_id, document, filename, section, page, chunk_index, "
+                    "uploaded_at, text, embedding) VALUES (?,?,?,?,?,?,?,?,?,?::extensions.vector)",
+                    (chunk_id, doc_id, title, filename, meta["section"], meta["page"], meta["chunk_index"],
+                     uploaded_at, text, vector))
+            conn.execute("DELETE FROM document_files WHERE doc_id = ?", (doc_id,))
+            conn.execute("INSERT INTO document_files (doc_id, content) VALUES (?,?)", (doc_id, data))
         conn.execute(
             "UPDATE documents SET title=?, file_type=?, version=?, chunk_count=?, status='indexed', "
             "error=NULL, uploaded_by=?, uploaded_at=? WHERE id=?",
@@ -229,7 +257,8 @@ def delete_document(doc_id: int) -> bool:
     with db.connect() as conn:
         if not conn.execute("SELECT 1 FROM documents WHERE id = ?", (doc_id,)).fetchone():
             return False
-        collection().delete(where={"doc_id": doc_id})
+        if not db.IS_POSTGRES:  # on Postgres the chunks go with the document (ON DELETE CASCADE)
+            collection().delete(where={"doc_id": doc_id})
         conn.execute("DELETE FROM documents WHERE id = ?", (doc_id,))
     return True
 
@@ -246,6 +275,22 @@ def _keywords(text: str) -> set[str]:
     return {w[:4] for w in re.findall(r"[a-z0-9]+", text.lower()) if w not in _STOPWORDS and len(w) > 1}
 
 
+def _candidates(query: str) -> list[tuple[str, dict, float]]:
+    """The nearest chunks by cosine distance: [(text, metadata, distance)]."""
+    if db.IS_POSTGRES:
+        with db.connect() as conn:
+            found = db.rows(conn.execute(
+                "SELECT text, document, filename, section, page, "
+                "embedding OPERATOR(extensions.<=>) ?::extensions.vector AS distance "
+                "FROM chunks ORDER BY distance LIMIT ?", (embed([query])[0], config.CANDIDATES)))
+        return [(r["text"], r, r["distance"]) for r in found]
+    col = collection()
+    if col.count() == 0:
+        return []
+    res = col.query(query_texts=[query], n_results=min(config.CANDIDATES, col.count()))
+    return list(zip(res["documents"][0], res["metadatas"][0], res["distances"][0]))
+
+
 def search(query: str, k: int = config.TOP_K, min_score: float = config.MIN_SCORE) -> list[dict]:
     """Hybrid retrieval: vector search for candidates, then a keyword-overlap re-rank.
 
@@ -253,13 +298,9 @@ def search(query: str, k: int = config.TOP_K, min_score: float = config.MIN_SCOR
     Chunks scoring below min_score are dropped. An empty list means "the knowledge base does
     not cover this", and the agent then says so instead of guessing.
     """
-    col = collection()
-    if col.count() == 0:
-        return []
-    res = col.query(query_texts=[query], n_results=min(config.CANDIDATES, col.count()))
     wanted = _keywords(query)
     hits = []
-    for text, meta, distance in zip(res["documents"][0], res["metadatas"][0], res["distances"][0]):
+    for text, meta, distance in _candidates(query):
         overlap = len(wanted & _keywords(text)) / len(wanted) if wanted else 0
         score = (1 - distance) + config.KEYWORD_WEIGHT * overlap
         if score >= min_score:

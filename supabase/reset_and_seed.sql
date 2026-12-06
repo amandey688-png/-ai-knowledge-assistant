@@ -124,6 +124,29 @@ CREATE INDEX IF NOT EXISTS idx_messages_conv ON messages(conversation_id, id);
 CREATE INDEX IF NOT EXISTS idx_leave_emp ON leave_requests(employee_id);
 CREATE INDEX IF NOT EXISTS idx_tickets_emp ON tickets(employee_id);
 CREATE INDEX IF NOT EXISTS idx_logs_ts ON tool_logs(id DESC);
+
+CREATE SCHEMA IF NOT EXISTS extensions;
+CREATE EXTENSION IF NOT EXISTS vector WITH SCHEMA extensions;
+-- One row per chunk of a document, with its embedding (all-MiniLM-L6-v2, 384 dimensions).
+-- ponytail: no vector index; an exact scan is fast up to tens of thousands of chunks. Add HNSW beyond that.
+CREATE TABLE IF NOT EXISTS chunks (
+    id          TEXT PRIMARY KEY,
+    doc_id      INTEGER NOT NULL REFERENCES documents(id) ON DELETE CASCADE,
+    document    TEXT NOT NULL,
+    filename    TEXT NOT NULL,
+    section     TEXT NOT NULL,
+    page        INTEGER NOT NULL DEFAULT 0,
+    chunk_index INTEGER NOT NULL,
+    uploaded_at TEXT NOT NULL,
+    text        TEXT NOT NULL,
+    embedding   extensions.vector(384) NOT NULL
+);
+CREATE INDEX IF NOT EXISTS idx_chunks_doc ON chunks(doc_id);
+-- The original uploaded file, so the knowledge base can be rebuilt from the database alone.
+CREATE TABLE IF NOT EXISTS document_files (
+    doc_id  INTEGER PRIMARY KEY REFERENCES documents(id) ON DELETE CASCADE,
+    content BYTEA NOT NULL
+);
 ALTER TABLE employees ENABLE ROW LEVEL SECURITY;
 ALTER TABLE leave_balances ENABLE ROW LEVEL SECURITY;
 ALTER TABLE leave_requests ENABLE ROW LEVEL SECURITY;
@@ -134,15 +157,17 @@ ALTER TABLE conversations ENABLE ROW LEVEL SECURITY;
 ALTER TABLE messages ENABLE ROW LEVEL SECURITY;
 ALTER TABLE pending_actions ENABLE ROW LEVEL SECURITY;
 ALTER TABLE tool_logs ENABLE ROW LEVEL SECURITY;
+ALTER TABLE chunks ENABLE ROW LEVEL SECURITY;
+ALTER TABLE document_files ENABLE ROW LEVEL SECURITY;
 
 -- 3. Demo data
 INSERT INTO employees (id, name, email, department, role, manager_id, is_admin, joined_on, password_hash) VALUES
-  (1, 'Anita Rao', 'anita.rao@meridianworks.example', 'HR', 'HR Head', NULL, 1, '2019-04-01', '2374920c69e94f09566e5c7186baaa7a$2e5c713a195cf71f184615b16fd6cfb76af2a8956f0b9e41c712b5018986f44b86e8e887ad1e551708cec9bd09bb5550996e55f02dc6a3dddaf4014bb3553b64'),
-  (2, 'Rahul Mehta', 'rahul.mehta@meridianworks.example', 'Operations', 'Operations Manager', 1, 0, '2020-08-17', '2374920c69e94f09566e5c7186baaa7a$2e5c713a195cf71f184615b16fd6cfb76af2a8956f0b9e41c712b5018986f44b86e8e887ad1e551708cec9bd09bb5550996e55f02dc6a3dddaf4014bb3553b64'),
-  (3, 'Priya Sharma', 'priya.sharma@meridianworks.example', 'Operations', 'Operations Executive', 2, 0, '2023-02-06', '2374920c69e94f09566e5c7186baaa7a$2e5c713a195cf71f184615b16fd6cfb76af2a8956f0b9e41c712b5018986f44b86e8e887ad1e551708cec9bd09bb5550996e55f02dc6a3dddaf4014bb3553b64'),
-  (4, 'Arjun Nair', 'arjun.nair@meridianworks.example', 'IT', 'IT Lead', 1, 0, '2021-01-11', '2374920c69e94f09566e5c7186baaa7a$2e5c713a195cf71f184615b16fd6cfb76af2a8956f0b9e41c712b5018986f44b86e8e887ad1e551708cec9bd09bb5550996e55f02dc6a3dddaf4014bb3553b64'),
-  (5, 'Sneha Iyer', 'sneha.iyer@meridianworks.example', 'IT', 'IT Support Engineer', 4, 0, '2024-06-03', '2374920c69e94f09566e5c7186baaa7a$2e5c713a195cf71f184615b16fd6cfb76af2a8956f0b9e41c712b5018986f44b86e8e887ad1e551708cec9bd09bb5550996e55f02dc6a3dddaf4014bb3553b64'),
-  (6, 'Karan Patel', 'karan.patel@meridianworks.example', 'HR', 'HR Executive', 1, 0, '2025-09-15', '2374920c69e94f09566e5c7186baaa7a$2e5c713a195cf71f184615b16fd6cfb76af2a8956f0b9e41c712b5018986f44b86e8e887ad1e551708cec9bd09bb5550996e55f02dc6a3dddaf4014bb3553b64');
+  (1, 'Anita Rao', 'anita.rao@meridianworks.example', 'HR', 'HR Head', NULL, 1, '2019-04-01', '1290796a71c7cc39d0bbf285fc1267e9$41737cac648ae70c2e8e6c3d3a44998aec74c814067460d13021ed0361c3a24926a009630e7dd2b957ca0742fa9340ea1090117d5e6d49f47fe428f25c4780d3'),
+  (2, 'Rahul Mehta', 'rahul.mehta@meridianworks.example', 'Operations', 'Operations Manager', 1, 0, '2020-08-17', '1290796a71c7cc39d0bbf285fc1267e9$41737cac648ae70c2e8e6c3d3a44998aec74c814067460d13021ed0361c3a24926a009630e7dd2b957ca0742fa9340ea1090117d5e6d49f47fe428f25c4780d3'),
+  (3, 'Priya Sharma', 'priya.sharma@meridianworks.example', 'Operations', 'Operations Executive', 2, 0, '2023-02-06', '1290796a71c7cc39d0bbf285fc1267e9$41737cac648ae70c2e8e6c3d3a44998aec74c814067460d13021ed0361c3a24926a009630e7dd2b957ca0742fa9340ea1090117d5e6d49f47fe428f25c4780d3'),
+  (4, 'Arjun Nair', 'arjun.nair@meridianworks.example', 'IT', 'IT Lead', 1, 0, '2021-01-11', '1290796a71c7cc39d0bbf285fc1267e9$41737cac648ae70c2e8e6c3d3a44998aec74c814067460d13021ed0361c3a24926a009630e7dd2b957ca0742fa9340ea1090117d5e6d49f47fe428f25c4780d3'),
+  (5, 'Sneha Iyer', 'sneha.iyer@meridianworks.example', 'IT', 'IT Support Engineer', 4, 0, '2024-06-03', '1290796a71c7cc39d0bbf285fc1267e9$41737cac648ae70c2e8e6c3d3a44998aec74c814067460d13021ed0361c3a24926a009630e7dd2b957ca0742fa9340ea1090117d5e6d49f47fe428f25c4780d3'),
+  (6, 'Karan Patel', 'karan.patel@meridianworks.example', 'HR', 'HR Executive', 1, 0, '2025-09-15', '1290796a71c7cc39d0bbf285fc1267e9$41737cac648ae70c2e8e6c3d3a44998aec74c814067460d13021ed0361c3a24926a009630e7dd2b957ca0742fa9340ea1090117d5e6d49f47fe428f25c4780d3');
 
 INSERT INTO leave_balances (employee_id, leave_type, entitled, used) VALUES
   (1, 'casual', 12, 5),
