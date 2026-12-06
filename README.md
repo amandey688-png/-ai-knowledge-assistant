@@ -172,7 +172,7 @@ The manual loop is used instead of the SDK's tool runner because the assignment 
 
 ```bash
 cd backend
-pytest                      # 192 tests, about a minute, no API key needed
+pytest                      # 193 tests, about a minute, no API key needed
 RUN_LIVE=1 pytest tests/test_live.py    # 9 end-to-end tests against the real Claude API (costs a few cents)
 
 cd frontend
@@ -212,9 +212,11 @@ The scripted LLM replaces only `agent.stream_llm`; the tool layer, database, vec
 
 | Item | Details |
 |---|---|
+| Candidate | Aman Dey |
+| GitHub repository | https://github.com/amandey688-png/-ai-knowledge-assistant |
 | LLM used | Claude Opus 5.5 (`claude-opus-5-5`), Anthropic |
 | Embedding model | `all-MiniLM-L6-v2`, Sentence-Transformers, run locally via Chroma ONNX |
-| Database / vector store | SQLite / Chroma |
+| Database / vector store | Supabase (Postgres) with pgvector; SQLite / Chroma for local runs and tests |
 | Frontend and backend | React 19 + TypeScript + Vite / Python 3.13 + FastAPI |
 | Executive summary | [`docs/executive_summary.pdf`](docs/executive_summary.pdf) |
 | Demo script | [`docs/demo_script.md`](docs/demo_script.md) |
