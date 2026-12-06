@@ -228,3 +228,18 @@ tr:last-child td { border-bottom: 0; }
   .who > div:not(.avatar) { display: none; }
 }
 @media (prefers-reduced-motion: reduce) { *, *::before, *::after { animation: none !important; transition: none !important; } }
+
+/* ---------- live indicator and document reader ---------- */
+.live { display: inline-flex; align-items: center; gap: 6px; font-size: 12px; font-weight: 600; color: var(--good); background: var(--good-soft); border-radius: 999px; padding: 2px 10px; }
+.live::before { content: ""; width: 7px; height: 7px; border-radius: 50%; background: var(--good); animation: livepulse 1.6s ease-out infinite; }
+@keyframes livepulse { 0% { box-shadow: 0 0 0 0 color-mix(in srgb, var(--good) 60%, transparent); } 100% { box-shadow: 0 0 0 7px transparent; } }
+.reader { display: flex; flex-direction: column; gap: 10px; padding: 22px clamp(16px, 4vw, 36px); line-height: 1.65; animation: rise .25s ease-out; }
+.reader h2 { margin: 0; font-size: 22px; }
+.reader h3, .reader h4 { margin: 12px 0 0; letter-spacing: -.01em; }
+.reader h3.doc-title { display: none; }
+.reader h4 { font-size: 16px; color: var(--accent); }
+.reader .doc-item { padding-left: 18px; position: relative; }
+.reader .doc-item::before { content: ""; position: absolute; left: 4px; top: .7em; width: 6px; height: 6px; border-radius: 50%; background: var(--accent); }
+
+/* page sections keep their natural height; the page itself scrolls */
+.page > * { flex-shrink: 0; }

@@ -263,3 +263,11 @@ def test_no_secrets_in_source_files():
 def test_env_file_is_gitignored():
     gitignore = (config.BASE_DIR.parent / ".gitignore").read_text()
     assert ".env" in gitignore.split()
+
+
+def test_any_employee_can_read_a_document_but_must_be_signed_in(client):
+    doc_id = client.get("/api/documents", headers=headers(PRIYA)).json()[0]["id"]
+    assert client.get(f"/api/documents/{doc_id}/content").status_code == 401
+    body = client.get(f"/api/documents/{doc_id}/content", headers=headers(PRIYA)).json()
+    assert body["title"] and len(body["content"]) > 200
+    assert client.get("/api/documents/999999/content", headers=headers(PRIYA)).status_code == 404

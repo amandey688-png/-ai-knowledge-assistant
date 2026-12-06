@@ -1,7 +1,9 @@
 import { useCallback, useEffect, useRef, useState, type FormEvent, type ReactNode } from 'react'
 import { api, setToken, type User } from './api'
 
-/** Loads data for a page and exposes loading / error / reload, so every page handles them the same way. */
+/** Loads data for a page and exposes loading / error / reload, so every page handles them the same way.
+ *  The data is fetched again every few seconds while the tab is visible, so pages stay up to date. */
+const LIVE_MS = 4000
 function useLoad<T>(path: string) {
   const [data, setData] = useState<T | null>(null)
   const [error, setError] = useState('')
@@ -12,7 +14,11 @@ function useLoad<T>(path: string) {
       .catch((e: Error) => setError(e.message))
       .finally(() => setLoading(false))
   }, [path])
-  useEffect(load, [load])
+  useEffect(() => {
+    load()
+    const timer = setInterval(() => { if (!document.hidden) load() }, LIVE_MS)
+    return () => clearInterval(timer)
+  }, [load])
   const reload = () => { setLoading(true); load() }
   return { data, error, loading, reload }
 }
@@ -29,7 +35,35 @@ export const Loader = ({ label = 'Loading' }: { label?: string }) => (
   <div className="loader" role="status"><span className="bounce" aria-hidden="true"><i /><i /><i /></span>{label}</div>
 )
 
-const Pill = ({ value }: { value: string }) => <span className={'pill ' + value}>{value.replace('_', ' ')}</span>
+/** Plain-language labels for the status values stored in the database. */
+const LABELS: Record<string, string> = {
+  indexed: 'Ready to use', failed: 'Could not be read', pending: 'Waiting for approval', approved: 'Approved',
+  rejected: 'Not approved', cancelled: 'Cancelled', open: 'Open', in_progress: 'Being worked on', closed: 'Closed',
+  low: 'Low', medium: 'Medium', high: 'High', pending_confirmation: 'Needs confirmation',
+}
+const FORMATS: Record<string, string> = { pdf: 'PDF', docx: 'Word', txt: 'Text', md: 'Text' }
+const Pill = ({ value }: { value: string }) => <span className={'pill ' + value}>{LABELS[value] ?? value.replace('_', ' ')}</span>
+const Live = () => <span className="live" title="This page updates by itself every few seconds">Live</span>
+
+/** Shows a document's text: lines starting with # are headings, lines starting with - are list items. */
+function DocumentReader({ id, onClose }: { id: number; onClose: () => void }) {
+  const { data, error, loading } = useLoad<{ title: string; content: string; uploaded_at: string }>(`/documents/${id}/content`)
+  return (
+    <section className="panel reader" aria-label="Document">
+      <div className="row"><h2>{data?.title ?? 'Document'}</h2><Live /><span style={{ flex: 1 }} />
+        <button className="btn small" onClick={onClose}>Close</button></div>
+      <Status loading={loading} error={error}>
+        {data && <p className="muted small">Last updated {when(data.uploaded_at)}</p>}
+        {data?.content.split('\n').filter((line) => line.trim()).map((line, i) => {
+          const heading = /^(#{1,6})\s+(.*)$/.exec(line)
+          if (heading) return heading[1].length === 1 ? <h3 key={i} className="doc-title">{heading[2]}</h3> : <h4 key={i}>{heading[2]}</h4>
+          if (/^[-*]\s+/.test(line)) return <p key={i} className="doc-item">{line.replace(/^[-*]\s+/, '')}</p>
+          return <p key={i}>{line}</p>
+        })}
+      </Status>
+    </section>
+  )
+}
 const when = (iso: string) => new Date(iso).toLocaleString([], { dateStyle: 'medium', timeStyle: 'short' })
 
 // ---------- Login ----------
@@ -112,6 +146,7 @@ export function Documents({ user }: { user: User }) {
   const [busy, setBusy] = useState(false)
   const [notice, setNotice] = useState<{ kind: 'ok' | 'error'; text: string } | null>(null)
   const fileInput = useRef<HTMLInputElement>(null)
+  const [reading, setReading] = useState<number | null>(null)
 
   async function upload(file: File | undefined) {
     if (!file) return
@@ -121,7 +156,7 @@ export function Documents({ user }: { user: User }) {
     body.append('file', file)
     try {
       const doc = await api<Doc>('/documents', { method: 'POST', body })
-      setNotice({ kind: 'ok', text: `${doc.filename} indexed: ${doc.chunk_count} chunk(s), version ${doc.version}. It is searchable now.` })
+      setNotice({ kind: 'ok', text: `"${doc.title}" was added. The assistant can answer from it now.` })
       reload()
     } catch (e) {
       setNotice({ kind: 'error', text: (e as Error).message })
@@ -132,10 +167,11 @@ export function Documents({ user }: { user: User }) {
   }
 
   async function remove(doc: Doc) {
-    if (!window.confirm(`Remove "${doc.filename}" from the knowledge base?`)) return
+    if (!window.confirm(`Remove "${doc.title}"? The assistant will no longer answer from it.`)) return
     try {
       await api(`/documents/${doc.id}`, { method: 'DELETE' })
-      setNotice({ kind: 'ok', text: `${doc.filename} removed.` })
+      setNotice({ kind: 'ok', text: `"${doc.title}" was removed.` })
+      if (reading === doc.id) setReading(null)
       reload()
     } catch (e) {
       setNotice({ kind: 'error', text: (e as Error).message })
@@ -144,37 +180,40 @@ export function Documents({ user }: { user: User }) {
 
   return (
     <main className="page">
-      <h1>Documents</h1>
-      <p className="muted">The assistant answers policy questions only from these documents.</p>
+      <div className="row"><h1>Documents</h1><Live /></div>
+      <p className="muted">These are the company documents the assistant answers from. Open any of them to read it.</p>
       {user.is_admin ? (
         <div className="panel upload">
-          <label htmlFor="file" className="label">Upload a document (PDF, DOCX, TXT or MD, up to 10 MB)</label>
+          <label htmlFor="file" className="label">Add a document (PDF, Word or text file, up to 10 MB)</label>
           <input id="file" ref={fileInput} type="file" accept=".pdf,.docx,.txt,.md" disabled={busy}
             onChange={(e) => upload(e.target.files?.[0])} />
-          <span className="muted small">{busy ? 'Reading, chunking and indexing…' : 'Uploading a file with an existing name replaces the old version.'}</span>
+          <span className="muted small">{busy ? 'Reading the document…' : 'Adding a file with the same name as an existing one replaces it.'}</span>
         </div>
-      ) : <p className="banner">Only administrators can upload or remove documents.</p>}
+      ) : null}
       {notice && <div className={'banner ' + notice.kind} role="status">{notice.text}</div>}
       <Status loading={loading} error={error} empty={data?.length === 0 && 'No documents yet.'}>
         <div className="table-wrap panel">
           <table>
-            <thead><tr><th>Document</th><th>Type</th><th>Version</th><th>Chunks</th><th>Status</th><th>Updated</th>{user.is_admin ? <th /> : null}</tr></thead>
+            <thead><tr><th>Document</th><th>Format</th><th>Last updated</th><th>Added by</th><th>Status</th><th /></tr></thead>
             <tbody>
               {data?.map((d) => (
                 <tr key={d.id}>
-                  <td><strong>{d.title}</strong><div className="muted small">{d.filename}</div></td>
-                  <td>{d.file_type.toUpperCase()}</td>
-                  <td className="num">{d.version}</td>
-                  <td className="num">{d.chunk_count}</td>
-                  <td><Pill value={d.status} />{d.error && <div className="muted small">{d.error}</div>}</td>
-                  <td>{when(d.uploaded_at)}<div className="muted small">{d.uploaded_by}</div></td>
-                  {user.is_admin ? <td><button className="btn small" onClick={() => remove(d)}>Remove</button></td> : null}
+                  <td><strong>{d.title}</strong>{d.version > 1 && <div className="muted small">Updated {d.version - 1} time{d.version > 2 ? 's' : ''}</div>}</td>
+                  <td>{FORMATS[d.file_type] ?? d.file_type}</td>
+                  <td>{when(d.uploaded_at)}</td>
+                  <td>{d.uploaded_by ?? 'Company'}</td>
+                  <td><Pill value={d.status} /></td>
+                  <td><div className="row">
+                    <button className="btn small" onClick={() => setReading(d.id)} disabled={d.status !== 'indexed'}>Read</button>
+                    {user.is_admin ? <button className="btn small" onClick={() => remove(d)}>Remove</button> : null}
+                  </div></td>
                 </tr>
               ))}
             </tbody>
           </table>
         </div>
       </Status>
+      {reading !== null && <DocumentReader key={reading} id={reading} onClose={() => setReading(null)} />}
     </main>
   )
 }
@@ -192,7 +231,7 @@ function LeaveTable({ rows, showEmployee }: { rows: Leave[]; showEmployee?: bool
   return (
     <div className="table-wrap panel">
       <table>
-        <thead><tr><th>#</th>{showEmployee && <th>Employee</th>}<th>Type</th><th>From</th><th>To</th><th>Days</th><th>Reason</th><th>Status</th></tr></thead>
+        <thead><tr><th>#</th>{showEmployee && <th>Employee</th>}<th>Leave</th><th>From</th><th>To</th><th>Days</th><th>Reason</th><th>Status</th></tr></thead>
         <tbody>
           {rows.map((r) => (
             <tr key={r.id}>
@@ -232,7 +271,8 @@ export function MyRequests() {
   const { data, error, loading } = useLoad<Mine>('/my/requests')
   return (
     <main className="page">
-      <h1>My requests</h1>
+      <div className="row"><h1>My requests</h1><Live /></div>
+      <p className="muted">Your leave, tickets and email drafts. This page updates by itself when anything changes.</p>
       <Status loading={loading} error={error}>
         {data && <>
           <h2>Leave balance</h2>
@@ -241,7 +281,7 @@ export function MyRequests() {
               <div key={b.leave_type} className="tile">
                 <div className="label">{b.leave_type} leave</div>
                 <div className="big">{b.available}<span className="muted small"> days available</span></div>
-                <div className="muted small">{b.entitled} entitled · {b.used} used · {b.pending} pending</div>
+                <div className="muted small">{b.entitled} per year · {b.used} taken · {b.pending} waiting for approval</div>
               </div>
             ))}
           </div>

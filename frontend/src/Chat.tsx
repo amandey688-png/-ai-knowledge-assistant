@@ -42,7 +42,12 @@ export default function Chat() {
   const bottom = useRef<HTMLDivElement>(null)
 
   const loadConversations = () => api<Conversation[]>('/conversations').then(setConversations).catch(() => {})
-  useEffect(() => { loadConversations() }, [])
+  useEffect(() => {
+    loadConversations()
+    // keep the list of chats up to date (for example after chatting in another tab)
+    const timer = setInterval(() => { if (!document.hidden) loadConversations() }, 5000)
+    return () => clearInterval(timer)
+  }, [])
   useEffect(() => { bottom.current?.scrollIntoView({ block: 'end' }) }, [messages])
 
   async function open(id: number | null) {

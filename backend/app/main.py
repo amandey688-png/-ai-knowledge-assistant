@@ -167,6 +167,18 @@ def list_documents(user: dict = Depends(auth.current_user)):
             "ORDER BY d.filename"))
 
 
+@app.get("/api/documents/{doc_id}/content")
+def document_content(doc_id: int, user: dict = Depends(auth.current_user)):
+    """The readable text of one document, for any signed-in employee."""
+    with db.connect() as conn:
+        row = conn.execute(
+            "SELECT d.id, d.title, d.uploaded_at, t.content FROM documents d "
+            "JOIN document_text t ON t.doc_id = d.id WHERE d.id = ?", (doc_id,)).fetchone()
+    if not row:
+        raise HTTPException(404, "Document not found.")
+    return dict(row)
+
+
 @app.post("/api/documents")
 def upload_document(file: UploadFile = File(...), admin: dict = Depends(auth.require_admin)):
     data = file.file.read(config.MAX_UPLOAD_BYTES + 1)  # never read more than the limit into memory

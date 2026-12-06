@@ -250,6 +250,9 @@ def ingest(filename: str, data: bytes, uploaded_by: int | None) -> dict:
             "UPDATE documents SET title=?, file_type=?, version=?, chunk_count=?, status='indexed', "
             "error=NULL, uploaded_by=?, uploaded_at=? WHERE id=?",
             (title, ext[1:], version, len(chunks), uploaded_by, uploaded_at, doc_id))
+        conn.execute("DELETE FROM document_text WHERE doc_id = ?", (doc_id,))
+        conn.execute("INSERT INTO document_text (doc_id, content) VALUES (?,?)",
+                     (doc_id, "\n\n".join(clean(text) for _, text in pages)))
         return dict(conn.execute("SELECT * FROM documents WHERE id = ?", (doc_id,)).fetchone())
 
 

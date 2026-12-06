@@ -69,6 +69,11 @@ CREATE TABLE IF NOT EXISTS documents (
     uploaded_by INTEGER REFERENCES employees(id),
     uploaded_at TEXT NOT NULL
 );
+-- The readable text of each document, shown to employees on the Documents page.
+CREATE TABLE IF NOT EXISTS document_text (
+    doc_id  INTEGER PRIMARY KEY REFERENCES documents(id) ON DELETE CASCADE,
+    content TEXT NOT NULL
+);
 CREATE TABLE IF NOT EXISTS conversations (
     id          INTEGER PRIMARY KEY,
     employee_id INTEGER NOT NULL REFERENCES employees(id),
@@ -118,7 +123,7 @@ def now() -> str:
     return datetime.now(timezone.utc).isoformat(timespec="seconds")
 
 
-TABLES = ["employees", "leave_balances", "leave_requests", "tickets", "email_drafts", "documents",
+TABLES = ["employees", "leave_balances", "leave_requests", "tickets", "email_drafts", "documents", "document_text",
           "conversations", "messages", "pending_actions", "tool_logs"]
 
 IS_POSTGRES = bool(config.DATABASE_URL)
