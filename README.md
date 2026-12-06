@@ -51,7 +51,7 @@ Sign in with any seeded account. The password for all of them is `demo1234`.
 
 By default the app stores employees, logins, leave, tickets, chat history and logs in a local SQLite file. To keep them in Supabase instead:
 
-1. In Supabase open **SQL Editor**, paste all of [`supabase/reset_and_seed.sql`](supabase/reset_and_seed.sql) and run it. It drops the app's ten tables, recreates them with Row Level Security on, and inserts the six demo employees with their leave balances.
+1. In Supabase open **SQL Editor**, paste all of [`supabase/reset_and_seed.sql`](supabase/reset_and_seed.sql) and run it. It deletes everything in the project's `public` schema, creates the app's ten tables with Row Level Security on, and inserts the six demo employees with their leave balances.
 2. In Supabase open **Connect**, copy the **Session pooler** URI, put your database password in it, and set it as `DATABASE_URL` in `backend/.env`.
 3. Run `python -m app.seed` (indexes the sample documents) and start the backend.
 
