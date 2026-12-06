@@ -49,13 +49,13 @@ Sign in with any seeded account. The password for all of them is `demo1234`.
 
 ### Using Supabase for the data
 
-By default the app stores employees, logins, leave, tickets, chat history and logs in a local SQLite file. To keep them in Supabase instead:
+By default the app stores everything in local files (SQLite and Chroma). With `DATABASE_URL` set it stores everything in Supabase instead: employees, logins, leave, tickets, chat history, logs, and the knowledge base itself (document chunks with their embeddings in a pgvector `chunks` table, and the original files in `document_files`). Nothing is then written to disk.
 
-1. In Supabase open **SQL Editor**, paste all of [`supabase/reset_and_seed.sql`](supabase/reset_and_seed.sql) and run it. It deletes everything in the project's `public` schema, creates the app's ten tables with Row Level Security on, and inserts the six demo employees with their leave balances.
-2. In Supabase open **Connect**, copy the **Session pooler** URI, put your database password in it, and set it as `DATABASE_URL` in `backend/.env`.
-3. Run `python -m app.seed` (indexes the sample documents) and start the backend.
+1. In Supabase open **SQL Editor**, paste all of [`supabase/reset_and_seed.sql`](supabase/reset_and_seed.sql) and run it. **It deletes everything in the project's `public` schema**, creates the app's tables with Row Level Security on, and inserts the six demo employees with their leave balances.
+2. In Supabase open **Connect → Direct → Session pooler**, copy the URI, put your database password in it, and set it as `DATABASE_URL` in `backend/.env`. Or copy only the password and run `python scripts/set_db_password.py`, which writes it into the existing line and tests the connection.
+3. Run `python -m app.seed` (loads the sample documents into Supabase) and start the backend.
 
-The same SQL runs on both databases; `backend/app/db.py` holds the only differences. The vector index stays in local Chroma. Tests always run on SQLite and never touch Supabase.
+The same SQL runs on both databases; `backend/app/db.py` and the store functions in `backend/app/rag.py` hold the only differences. Embeddings are computed locally by the same model in both modes. Tests always run on SQLite and never touch Supabase.
 
 ### The API key never goes to Git
 
@@ -198,7 +198,7 @@ The scripted LLM replaces only `agent.stream_llm`; the tool layer, database, vec
 - **Heading detection for PDF and TXT is a heuristic** (numbered or ALL-CAPS lines). Unusual layouts fall back to size-based chunks under the previous heading.
 - **Keyword re-rank is simple** (4-letter stems, no BM25). A cross-encoder re-ranker would be better on a larger corpus.
 - **Ingestion is synchronous.** Fine for policy documents; large files should go to a background job.
-- **Chroma is embedded and local**, so the vector index lives on one server even when the data is in Supabase. Several instances would need pgvector.
+- **Vector search in Supabase is an exact scan** with no index, which is fast for thousands of chunks. A large knowledge base would need an HNSW index.
 - **Public holidays are not in the working-day count**, only weekends.
 - **Refusal fallbacks are not enabled.** If Claude's safety system declines a request the user sees a short message; there is no automatic retry on another model.
 - **Chat history keeps answers, not raw tool results.** Each past answer carries a note of the tools and sources behind it; the model searches again when a follow-up needs policy text.

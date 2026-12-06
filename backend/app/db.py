@@ -1,4 +1,5 @@
-"""SQLite access. One short-lived connection per unit of work; every query is parameterised."""
+"""Database access (Supabase Postgres or local SQLite). One short-lived connection per unit of work; every query is parameterised."""
+import atexit
 import json
 import sqlite3
 from contextlib import contextmanager
@@ -188,6 +189,7 @@ def _postgres_pool():
         # prepare_threshold=None: Supabase's connection pooler does not support prepared statements
         _pool = ConnectionPool(config.DATABASE_URL, min_size=1, max_size=5, open=True,
                                kwargs={"row_factory": dict_row, "prepare_threshold": None})
+        atexit.register(_pool.close)
     return _pool
 
 
