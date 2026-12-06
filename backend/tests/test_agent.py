@@ -73,6 +73,7 @@ def api_error(cls, status):
     (lambda: api_error(anthropic.RateLimitError, 429), "busy right now"),
     (lambda: anthropic.APIConnectionError(request=httpx.Request("POST", "https://api.anthropic.com")), "Could not reach"),
     (lambda: api_error(anthropic.InternalServerError, 500), "returned an error"),
+    (lambda: TypeError('"Could not resolve authentication method. Expected one of api_key..."'), "API key is missing or invalid"),
     (lambda: RuntimeError("anything else"), "Something went wrong"),
 ])
 def test_llm_failures_become_a_clear_message_not_a_crash(client, monkeypatch, error, expected):

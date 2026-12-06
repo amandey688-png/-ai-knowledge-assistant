@@ -104,7 +104,7 @@ export function Documents({ user }: { user: User }) {
     body.append('file', file)
     try {
       const doc = await api<Doc>('/documents', { method: 'POST', body })
-      setNotice({ kind: 'ok', text: `${doc.filename} indexed: ${doc.chunk_count} chunks, version ${doc.version}. It is searchable now.` })
+      setNotice({ kind: 'ok', text: `${doc.filename} indexed: ${doc.chunk_count} chunk(s), version ${doc.version}. It is searchable now.` })
       reload()
     } catch (e) {
       setNotice({ kind: 'error', text: (e as Error).message })

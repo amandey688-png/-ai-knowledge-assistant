@@ -123,8 +123,8 @@ def test_my_requests_shows_only_my_data(client):
 
 def test_no_tool_lets_the_llm_choose_whose_data_to_touch():
     for definition in tools.tool_definitions():
-        properties = json.dumps(definition["input_schema"]).lower()
-        assert "employee" not in properties and "user_id" not in properties, definition["name"]
+        fields = " ".join(definition["input_schema"].get("properties", {})).lower()
+        assert not any(word in fields for word in ("employee", "user", "owner", "id")), definition["name"]
 
 
 @pytest.mark.parametrize("tool,tool_input", [

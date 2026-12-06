@@ -147,12 +147,14 @@ def run_turn(user: dict, conversation_id: int, text: str):
     except anthropic.APIConnectionError:
         error = FRIENDLY_ERRORS["network"]
     except anthropic.AnthropicError as exc:
-        missing_key = "api_key" in str(exc) or "authentication" in str(exc).lower()
-        error = FRIENDLY_ERRORS["auth" if missing_key and not isinstance(exc, anthropic.APIStatusError) else "other"]
+        error = FRIENDLY_ERRORS["other"]
         log.warning("LLM error: %s", type(exc).__name__)
-    except Exception:
-        log.exception("agent turn failed")
-        error = "Something went wrong on the server, so I could not finish this request."
+    except Exception as exc:
+        if "authentication method" in str(exc):  # the SDK raises TypeError when no key is configured
+            error = FRIENDLY_ERRORS["auth"]
+        else:
+            log.exception("agent turn failed")
+            error = "Something went wrong on the server, so I could not finish this request."
 
     if error:
         yield {"type": "error", "message": error}

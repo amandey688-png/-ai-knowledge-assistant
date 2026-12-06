@@ -54,7 +54,8 @@ class LeaveRequestInput(_Strict):
     leave_type: LeaveType
     start_date: date = Field(description="First day of leave, YYYY-MM-DD.")
     end_date: date = Field(description="Last day of leave (inclusive), YYYY-MM-DD.")
-    reason: str = Field(min_length=3, max_length=300)
+    reason: str = Field(default="Personal", min_length=3, max_length=300,
+                        description="Use what the employee said; leave out if they gave no reason.")
 
     @model_validator(mode="after")
     def _order(self):
