@@ -9,32 +9,46 @@ Built for the DDL Labs assignment.
 | Frontend | React 19 + TypeScript, Vite |
 | Backend | Python 3.13, FastAPI |
 | LLM | Claude (`claude-opus-5-5` by default, set in `.env`) through the Anthropic SDK, with tool calling |
-| Embeddings | `all-MiniLM-L6-v2`, run locally through Chroma's ONNX runtime (no second API key) |
-| Vector store | Chroma (persistent, cosine distance) |
-| Database | Supabase (Postgres) when `DATABASE_URL` is set, otherwise a local SQLite file |
+| Embeddings | `all-MiniLM-L6-v2`, run locally with ONNX (no second API key) |
+| Database | Supabase (Postgres): employees, logins, leave, tickets, chats, logs |
+| Vector store | Supabase with the pgvector extension, cosine distance |
 
 ## Run it locally
 
-You need Python 3.11+ and Node 20+. No Docker.
+You need Python 3.11+, Node 20+ and a free Supabase project. No Docker.
+
+**1. Load the database.** In Supabase open **SQL Editor**, paste all of [`supabase/reset_and_seed.sql`](supabase/reset_and_seed.sql) and run it. It creates the tables with Row Level Security on and loads everything the app needs: six demo employees with leave balances, sample leave requests, tickets, email drafts, chats and log entries, and the six policy documents with their text, search chunks, embeddings and original files.
+
+> This file **deletes everything in the project's `public` schema first**. To add the data to a project without deleting anything, run [`supabase/add_sample_data.sql`](supabase/add_sample_data.sql) instead: it creates only what is missing and fills only empty tables.
+
+**2. Start the backend.**
 
 ```bash
-# 1. Backend
 cd backend
 python -m venv .venv
 .venv\Scripts\activate            # macOS/Linux: source .venv/bin/activate
 pip install -r requirements.txt
 copy .env.example .env            # macOS/Linux: cp .env.example .env
-#    open .env and put your own Claude API key in ANTHROPIC_API_KEY
-python -m app.seed                # creates the database and indexes the sample documents
-uvicorn app.main:app --port 8000
+```
 
-# 2. Frontend (second terminal)
+Open `backend/.env` and set two values:
+
+- `ANTHROPIC_API_KEY`: your own Claude API key.
+- `DATABASE_URL`: in Supabase open **Connect -> Direct -> Session pooler**, copy the URI and put your database password in it. (Or copy only the password and run `python scripts/set_db_password.py`, which writes it into the line and tests the connection.)
+
+```bash
+uvicorn app.main:app --port 8000
+```
+
+**3. Start the frontend** in a second terminal.
+
+```bash
 cd frontend
 npm install
 npm run dev                       # http://localhost:5173
 ```
 
-The first `python -m app.seed` downloads the embedding model (about 80 MB) once.
+The first document upload or question downloads the embedding model (about 80 MB) once.
 
 Sign in with any seeded account. The password for all of them is `demo1234`.
 
@@ -47,19 +61,24 @@ Sign in with any seeded account. The password for all of them is `demo1234`.
 | sneha.iyer@meridianworks.example | IT | Has only 1 casual leave day left |
 | karan.patel@meridianworks.example | HR | |
 
-### Using Supabase for the data
+### What is stored where
 
-By default the app stores everything in local files (SQLite and Chroma). With `DATABASE_URL` set it stores everything in Supabase instead: employees, logins, leave, tickets, chat history, logs, and the knowledge base itself (document chunks with their embeddings in a pgvector `chunks` table, and the original files in `document_files`). Nothing is then written to disk.
+Everything lives in Supabase. Nothing is written to disk on the server.
 
-1. In Supabase open **SQL Editor**, paste all of [`supabase/reset_and_seed.sql`](supabase/reset_and_seed.sql) and run it. **It deletes everything in the project's `public` schema**, then creates the app's tables with Row Level Security on and loads everything: the six demo employees and their leave balances, sample leave requests, tickets, email drafts, chats and log entries for every employee, and the six policy documents with their text, search chunks, embeddings and original files.
-2. In Supabase open **Connect → Direct → Session pooler**, copy the URI, put your database password in it, and set it as `DATABASE_URL` in `backend/.env`. Or copy only the password and run `python scripts/set_db_password.py`, which writes it into the existing line and tests the connection.
-3. Start the backend. Nothing else needs to be loaded.
+| Supabase table | Holds |
+|---|---|
+| `employees`, `leave_balances` | Logins (scrypt password hashes), profiles and leave entitlements |
+| `leave_requests`, `tickets`, `email_drafts` | What employees create through the assistant |
+| `conversations`, `messages` | Chat history, with the tools and sources behind each answer |
+| `pending_actions` | Proposed writes waiting for Confirm |
+| `tool_logs` | Every tool call, shown in the Admin view |
+| `documents`, `document_text` | The document list and the readable text employees can open |
+| `chunks` | Document chunks with their 384-number embeddings (pgvector) |
+| `document_files` | The original uploaded files |
 
-To add the sample data to a project that already has the tables, without deleting anything, run [`supabase/add_sample_data.sql`](supabase/add_sample_data.sql) instead: it creates only what is missing and loads each kind of data only where its tables are still empty.
+Row Level Security is on for every table with no policies, so Supabase's public REST API cannot read them. Only the backend connects, with the database password.
 
-`python scripts/build_supabase_sql.py` regenerates both files from the app's schema, its seed data and the documents currently in the database.
-
-The same SQL runs on both databases; `backend/app/db.py` and the store functions in `backend/app/rag.py` hold the only differences. Embeddings are computed locally by the same model in both modes. Tests always run on SQLite and never touch Supabase.
+`python scripts/build_supabase_sql.py` regenerates both SQL files from the app's schema, its seed data and the documents currently in Supabase.
 
 ### The API key never goes to Git
 
@@ -88,23 +107,25 @@ Browser (React)  --REST + SSE-->  FastAPI  -->  Agent loop  <-->  Claude API
                                      |              |
                                      |          Tool layer: validate, scope to user, log
                                      |            |                 |
-                                  Ingestion     Chroma           SQLite
-                              parse/chunk/embed  (chunks)   (people, leave, tickets,
-                                     |______________^         chat, pending actions, logs)
+                                  Ingestion          Supabase (Postgres)
+                              parse/chunk/embed   chunks + embeddings (pgvector),
+                                     |________^   people, leave, tickets, chat,
+                                                  pending actions, logs, files
 ```
 
 ```
 backend/app/
   config.py   settings; secrets from the environment
-  db.py       SQLite schema and connection helper
+  db.py       database schema and connection pool (Supabase Postgres)
   auth.py     password hashing, signed session tokens, current_user / require_admin
   rag.py      parse -> clean -> chunk -> embed -> store, and retrieval
   tools.py    the 7 tools, their validation, the confirm step, tool-call logging
   agent.py    system prompt and the Claude tool-calling loop (streams events)
   main.py     HTTP routes (thin)
-  seed.py     demo employees and sample documents
+  seed.py     demo employees, sample activity and sample documents
 backend/sample_docs/   6 documents: MD, TXT, PDF, DOCX (one carries a prompt injection)
 backend/tests/         pytest suite
+supabase/              the two SQL files that set up and fill the database
 frontend/src/
   api.ts      fetch wrapper, SSE parser, types
   Chat.tsx    chat, tool trace, citations, confirm card, email draft card
@@ -113,9 +134,9 @@ frontend/src/
 
 Claude never touches the database or the vector store. It can only ask for one of seven named tools; code decides whether the call is valid, whose data it may read, and whether a human must confirm first.
 
-### Database (SQLite)
+### Database (Supabase)
 
-`employees`, `leave_balances`, `leave_requests`, `tickets`, `email_drafts`, `documents`, `conversations`, `messages` (chat history), `pending_actions` (proposed writes waiting for Confirm) and `tool_logs`. Enumerated columns have `CHECK` constraints and foreign keys are enforced. The schema is in [`backend/app/db.py`](backend/app/db.py).
+Thirteen tables, listed under "What is stored where" above. Enumerated columns have `CHECK` constraints and foreign keys are enforced. The schema is in [`backend/app/db.py`](backend/app/db.py).
 
 ## RAG pipeline
 
@@ -125,11 +146,11 @@ Claude never touches the database or the vector store. It can only ask for one o
 | Clean | Remove null bytes, normalise line endings and whitespace, collapse blank lines | PDF text arrives hard-wrapped and noisy. |
 | Chunk | Split on headings first, then pack paragraphs up to **800 characters with 150 overlap** | Policy rules live under headings, so a chunk never crosses a heading or a page and always has one exact section to cite. 800 characters holds a full rule with its conditions; 150 overlap stops a rule being cut from its qualifier. The section heading is embedded with the text so short sections still match their topic. |
 | Embed | `all-MiniLM-L6-v2`, 384 dimensions, local | Claude has no embeddings endpoint. This model is free, private, fast on CPU and good enough for a small policy corpus. |
-| Store | Chroma, cosine distance, metadata: document, file name, section, page, chunk index, upload time | Embedded, persistent, no server to run. |
+| Store | Supabase `chunks` table with a pgvector column, cosine distance, plus document, file name, section, page, chunk index and upload time | The knowledge base sits beside the rest of the data, so one transaction replaces a document's chunks and its row together. |
 | Retrieve | 12 vector candidates, re-ranked by `similarity + 0.25 x keyword overlap`, keep score >= 0.40, return **top 4** | Pure vector search ranked the wrong document first for "Can I carry forward my remaining leaves?". The keyword term fixes that cheaply. k = 4 covers a question that spans sibling sections (casual, sick and earned leave) without filling the prompt. The 0.40 floor was tuned on the questions in `scripts/probe_search.py`: every in-scope question clears it and every out-of-scope one ("weather in Paris", "stock options") returns nothing. |
 | Generate | Only the retrieved chunks are sent, as numbered tool results | The model is told to answer only from them and cite `[n]`. |
 | Cite | The UI shows document, section, page and the retrieved passage for each cited source | Only sources the answer actually cites are shown. |
-| Re-ingest | Uploading a file with an existing name replaces its chunks and bumps the version | Parsing happens before the old chunks are deleted, so a bad upload cannot destroy a good index. Chroma is queried live, so no restart is needed. |
+| Re-ingest | Uploading a file with an existing name replaces its chunks and bumps the version | Parsing happens before the old chunks are deleted, so a bad upload cannot destroy a good index. The table is queried live, so no restart is needed. |
 
 ## Agent and tool calling
 
@@ -172,7 +193,7 @@ The manual loop is used instead of the SDK's tool runner because the assignment 
 
 ```bash
 cd backend
-pytest                      # 193 tests, about a minute, no API key needed
+pytest                      # 193 tests, about a minute, no API key or Supabase needed
 RUN_LIVE=1 pytest tests/test_live.py    # 9 end-to-end tests against the real Claude API (costs a few cents)
 
 cd frontend
@@ -192,11 +213,11 @@ npm run lint
 | `test_agent.py` | Unit (scripted LLM) | Streaming, citations, loop limit, each LLM error type, refusal and truncation handling, history shape |
 | `test_live.py` | End-to-end (real LLM, opt-in) | The demo scenarios against Claude |
 
-The scripted LLM replaces only `agent.stream_llm`; the tool layer, database, vector store and HTTP API under test are real.
+The scripted LLM replaces only `agent.stream_llm`; the tool layer, database, vector store and HTTP API under test are real. So that tests never touch the Supabase project, they run the same code against a throwaway local database (SQLite, with Chroma as the vector index), which the app uses whenever `DATABASE_URL` is empty.
 
 ## Known limitations
 
-- **Sign-in is demo-grade.** Seeded accounts with one shared password, no SSO, no login rate limit. Tokens are stored in `localStorage`.
+- **Sign-in is demo-grade.** Seeded accounts in the Supabase `employees` table with one shared password; Supabase Auth is not used, and there is no SSO or login rate limit. Tokens are stored in `localStorage`.
 - **No manager approval flow.** Leave requests are created as `pending`; there is no screen for a manager to approve them. This is deliberate for the injection test, but it is incomplete as a product.
 - **Scanned PDFs are not supported** (no OCR), and tables in PDFs are read as plain text.
 - **Heading detection for PDF and TXT is a heuristic** (numbered or ALL-CAPS lines). Unusual layouts fall back to size-based chunks under the previous heading.
@@ -206,6 +227,7 @@ The scripted LLM replaces only `agent.stream_llm`; the tool layer, database, vec
 - **Public holidays are not in the working-day count**, only weekends.
 - **Refusal fallbacks are not enabled.** If Claude's safety system declines a request the user sees a short message; there is no automatic retry on another model.
 - **Chat history keeps answers, not raw tool results.** Each past answer carries a note of the tools and sources behind it; the model searches again when a follow-up needs policy text.
+- **Pages refresh every few seconds** rather than by push, because Supabase Realtime would need the tables opened to the browser.
 - **Live answers are not deterministic**, so the live tests check tool use and key facts, not exact wording.
 
 ## Submission details
@@ -215,8 +237,8 @@ The scripted LLM replaces only `agent.stream_llm`; the tool layer, database, vec
 | Candidate | Aman Dey |
 | GitHub repository | https://github.com/amandey688-png/-ai-knowledge-assistant |
 | LLM used | Claude Opus 5.5 (`claude-opus-5-5`), Anthropic |
-| Embedding model | `all-MiniLM-L6-v2`, Sentence-Transformers, run locally via Chroma ONNX |
-| Database / vector store | Supabase (Postgres) with pgvector; SQLite / Chroma for local runs and tests |
+| Embedding model | `all-MiniLM-L6-v2`, Sentence-Transformers, run locally with ONNX |
+| Database / vector store | Supabase (Postgres) / Supabase pgvector |
 | Frontend and backend | React 19 + TypeScript + Vite / Python 3.13 + FastAPI |
 | Executive summary | [`docs/executive_summary.pdf`](docs/executive_summary.pdf) |
 | Demo script | [`docs/demo_script.md`](docs/demo_script.md) |

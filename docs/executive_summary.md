@@ -6,15 +6,15 @@ Employees in HR, IT and Operations ask the same policy questions and raise routi
 
 ## Architecture and technology
 
-The frontend is React with TypeScript. The backend is FastAPI on Python, with SQLite for employee data, chat history, pending actions and tool logs, and Chroma as the vector store. Claude Opus 5.5 handles language understanding, tool selection and answers. Embeddings come from all-MiniLM-L6-v2 running locally, because Claude has no embeddings endpoint and a local model needs no second key. Everything except the model call runs on a laptop without Docker, so a reviewer can start it with two commands.
+The frontend is React with TypeScript. The backend is FastAPI on Python, with Supabase (Postgres) for employee data, chat history, pending actions and tool logs, and Supabase's pgvector extension as the vector store. Claude Opus 5.5 handles language understanding, tool selection and answers. Embeddings come from all-MiniLM-L6-v2 running locally, so no second key is needed. The app runs on a laptop without Docker, and one SQL file sets up the whole Supabase database, sample data and documents included.
 
 ## RAG design
 
-Documents (PDF, DOCX, TXT, Markdown) are parsed, cleaned and split on headings first, then packed into chunks of 800 characters with 150 overlap. A chunk never crosses a heading or a page, so each has one exact section to cite. Retrieval takes 12 vector candidates, re-ranks them with a keyword-overlap score and returns the top 4 above a score floor. The floor was tuned on test questions so that in-scope questions pass and out-of-scope ones return nothing, which lets the agent say "not covered" instead of guessing. Re-uploading a file replaces its chunks without a restart.
+Documents (PDF, DOCX, TXT, Markdown) are parsed, cleaned and split on headings first, then packed into chunks of 800 characters with 150 overlap. A chunk never crosses a heading or a page, so each has one exact section to cite. Retrieval takes 12 vector candidates, re-ranks them with a keyword-overlap score and returns the top 4 above a score floor. The floor was tuned on test questions so that in-scope questions pass and out-of-scope ones return nothing.
 
 ## Agent and tool design
 
-Seven tools exist. Five read data or draft text; two create records. Every input is validated by a typed schema and by business rules such as working days, available balance and overlapping dates. No tool accepts an employee id; the server supplies the signed-in user, so one employee's data cannot be requested for another. The two write tools only store a pending action. The interface shows a Confirm or Cancel card, and a separate endpoint re-validates and inserts the row. Every call is logged with input, output, status and duration and shown in the Admin view.
+Seven tools exist. Five read data or draft text; two create records. Every input is validated by a typed schema and by business rules such as working days, available balance and overlapping dates. No tool accepts an employee id; the server supplies the signed-in user, so one employee's data cannot be requested for another. The two write tools only store a pending action. The interface shows a Confirm or Cancel card, and a separate endpoint re-validates and inserts the row. Every call is logged and shown in the Admin view.
 
 ## Reliability and safety
 
@@ -26,8 +26,8 @@ The backend suite has 193 automated tests covering sanity, chunking, retrieval q
 
 ## Challenges
 
-Pure vector search ranked a travel section first for a leave carry-forward question; adding the keyword term fixed it. PDF text has no heading markup, so I added a conservative heading detector. Confirming two valid proposals could overspend a balance, so validation runs again inside the confirm transaction.
+Pure vector search ranked a travel section first for a leave carry-forward question; adding the keyword term fixed it. Confirming two valid proposals could overspend a balance, so validation runs again inside the confirm transaction.
 
 ## Limitations and next steps
 
-Sign-in is demo-grade, there is no manager approval screen, scanned PDFs are unsupported and public holidays are not counted. With more time I would add single sign-on, an approval workflow, a cross-encoder re-ranker, background ingestion and Postgres with pgvector.
+Sign-in is demo-grade and does not use Supabase Auth, there is no manager approval screen, scanned PDFs are unsupported and public holidays are not counted. With more time I would add single sign-on, an approval workflow, a cross-encoder re-ranker, background ingestion and a vector index for larger document sets.
