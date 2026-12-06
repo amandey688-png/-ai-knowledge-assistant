@@ -198,9 +198,9 @@ def draft_email(user, args: DraftEmailInput, ctx: TurnContext) -> dict:
     elif not EMAIL_RE.match(to):
         raise ToolError("'to' must be 'manager' or a valid email address.")
     with db.connect() as conn:
-        draft_id = conn.execute(
+        draft_id = db.insert(conn,
             "INSERT INTO email_drafts (employee_id, to_email, subject, body, created_at) VALUES (?,?,?,?,?)",
-            (user["id"], to, args.subject, args.body, db.now())).lastrowid
+            (user["id"], to, args.subject, args.body, db.now()))
     draft = {"id": draft_id, "to": to, "subject": args.subject, "body": args.body}
     ctx.drafts.append(draft)
     return {"draft": draft, "note": "Saved as a draft and shown to the user. It has NOT been sent; "
@@ -211,9 +211,9 @@ def draft_email(user, args: DraftEmailInput, ctx: TurnContext) -> dict:
 
 def _propose(user, tool_name: str, payload: dict, ctx: TurnContext) -> dict:
     with db.connect() as conn:
-        action_id = conn.execute(
+        action_id = db.insert(conn,
             "INSERT INTO pending_actions (employee_id, conversation_id, tool_name, payload, created_at) "
-            "VALUES (?,?,?,?,?)", (user["id"], ctx.conversation_id, tool_name, db.dumps(payload), db.now())).lastrowid
+            "VALUES (?,?,?,?,?)", (user["id"], ctx.conversation_id, tool_name, db.dumps(payload), db.now()))
     ctx.actions.append(action_id)
     return {"status": "awaiting_user_confirmation", "action_id": action_id, "details": payload,
             "note": "Nothing has been created yet. The user now sees a Confirm / Cancel card. "
@@ -321,7 +321,7 @@ def resolve_action(user: dict, action_id: int, confirm: bool) -> dict:
     import json
     started = time.perf_counter()
     with db.connect() as conn:
-        conn.execute("BEGIN IMMEDIATE")  # serialise concurrent confirms (double-click, two tabs)
+        db.lock_employee(conn, user["id"])  # serialise this employee's confirms (double-click, two tabs)
         action = conn.execute("SELECT * FROM pending_actions WHERE id = ? AND employee_id = ?",
                               (action_id, user["id"])).fetchone()
         if not action:
@@ -338,18 +338,18 @@ def resolve_action(user: dict, action_id: int, confirm: bool) -> dict:
                 if tool_name == "create_leave_request":
                     args = LeaveRequestInput.model_validate({k: payload[k] for k in LeaveRequestInput.model_fields})
                     days = check_leave(conn, user["id"], args)
-                    row_id = conn.execute(
+                    row_id = db.insert(conn,
                         "INSERT INTO leave_requests (employee_id, leave_type, start_date, end_date, days, reason, created_at) "
                         "VALUES (?,?,?,?,?,?,?)",
                         (user["id"], args.leave_type, args.start_date.isoformat(), args.end_date.isoformat(),
-                         days, args.reason, db.now())).lastrowid
+                         days, args.reason, db.now()))
                     result = {"type": "leave_request", "id": row_id, "status": "pending"}
                 elif tool_name == "create_ticket":
                     args = TicketInput.model_validate(payload)
-                    row_id = conn.execute(
+                    row_id = db.insert(conn,
                         "INSERT INTO tickets (employee_id, category, priority, title, description, created_at) "
                         "VALUES (?,?,?,?,?,?)",
-                        (user["id"], args.category, args.priority, args.title, args.description, db.now())).lastrowid
+                        (user["id"], args.category, args.priority, args.title, args.description, db.now()))
                     result = {"type": "ticket", "id": row_id, "status": "open"}
                 else:
                     raise ToolError("This action type cannot be executed.")

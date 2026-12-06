@@ -95,9 +95,9 @@ def chat(body: ChatIn, user: dict = Depends(auth.current_user)):
         raise HTTPException(422, "Type a message first.")
     with db.connect() as conn:
         if body.conversation_id is None:
-            conversation_id = conn.execute(
+            conversation_id = db.insert(conn,
                 "INSERT INTO conversations (employee_id, title, created_at) VALUES (?,?,?)",
-                (user["id"], message[:60], db.now())).lastrowid
+                (user["id"], message[:60], db.now()))
         else:
             conversation_id = _own_conversation(conn, body.conversation_id, user)["id"]
 

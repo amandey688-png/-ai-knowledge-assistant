@@ -12,6 +12,8 @@ DATA_DIR = Path(os.getenv("DATA_DIR", BASE_DIR / "data"))
 DB_PATH = DATA_DIR / "app.db"
 CHROMA_DIR = DATA_DIR / "chroma"
 SAMPLE_DOCS_DIR = BASE_DIR / "sample_docs"
+# Postgres connection string (Supabase). Empty = use the local SQLite file instead.
+DATABASE_URL = os.getenv("DATABASE_URL", "").strip()
 
 # LLM
 MODEL = os.getenv("ANTHROPIC_MODEL", "claude-opus-5-5")

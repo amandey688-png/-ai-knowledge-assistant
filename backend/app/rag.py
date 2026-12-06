@@ -30,6 +30,12 @@ def collection():
         config.COLLECTION, configuration={"hnsw": {"space": "cosine"}})
 
 
+def reset_index() -> None:
+    """Removes every chunk. Used when the documents table has been wiped."""
+    collection()
+    _client.delete_collection(config.COLLECTION)
+
+
 # ---------- parsing ----------
 
 def extract_pages(filename: str, data: bytes) -> list[tuple[int | None, str]]:
@@ -191,9 +197,9 @@ def ingest(filename: str, data: bytes, uploaded_by: int | None) -> dict:
         if existing:
             doc_id, version = existing["id"], existing["version"] + 1
         else:
-            doc_id = conn.execute(
+            doc_id = db.insert(conn,
                 "INSERT INTO documents (filename, title, file_type, status, uploaded_by, uploaded_at) "
-                "VALUES (?,?,?,?,?,?)", (filename, title, ext[1:], "indexed", uploaded_by, uploaded_at)).lastrowid
+                "VALUES (?,?,?,?,?,?)", (filename, title, ext[1:], "indexed", uploaded_by, uploaded_at))
             version = 1
         try:
             col = collection()

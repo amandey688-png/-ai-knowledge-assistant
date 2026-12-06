@@ -6,6 +6,7 @@ pypdf==7.3.0
 python-docx==1.2.0
 python-multipart==0.0.34
 python-dotenv==1.2.4
+psycopg[binary,pool]==3.3.9
 
 # tests and sample-document generation
 pytest==9.2.0

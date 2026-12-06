@@ -72,7 +72,7 @@ def build_history(conversation_id: int) -> list[dict]:
     with db.connect() as conn:
         recent = db.rows(conn.execute(
             "SELECT role, content, meta FROM (SELECT id, role, content, meta FROM messages WHERE conversation_id = ? "
-            "ORDER BY id DESC LIMIT ?) ORDER BY id", (conversation_id, config.HISTORY_MESSAGES)))
+            "ORDER BY id DESC LIMIT ?) AS recent ORDER BY id", (conversation_id, config.HISTORY_MESSAGES)))
     entries: list[tuple[str, str]] = []
     for m in recent:
         if m["role"] == "event":
@@ -180,8 +180,8 @@ def run_turn(user: dict, conversation_id: int, text: str):
     meta = {"sources": [s for s in ctx.sources if s["n"] in cited], "tools": ctx.trace,
             "drafts": ctx.drafts, "actions": ctx.actions}
     with db.connect() as conn:
-        message_id = conn.execute(
+        message_id = db.insert(conn,
             "INSERT INTO messages (conversation_id, role, content, meta, created_at) VALUES (?,?,?,?,?)",
-            (conversation_id, "assistant", answer, db.dumps(meta), db.now())).lastrowid
+            (conversation_id, "assistant", answer, db.dumps(meta), db.now()))
         saved = message_view(conn, conn.execute("SELECT * FROM messages WHERE id = ?", (message_id,)).fetchone())
     yield {"type": "done", "conversation_id": conversation_id, "message": saved}

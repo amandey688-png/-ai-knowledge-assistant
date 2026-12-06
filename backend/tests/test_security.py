@@ -64,7 +64,7 @@ def test_bad_logins_fail_with_the_same_message(client, email, password):
 
 def test_passwords_are_hashed_and_never_returned(client):
     with db.connect() as conn:
-        stored = conn.execute("SELECT password_hash FROM employees WHERE id = ?", (PRIYA,)).fetchone()[0]
+        stored = conn.execute("SELECT password_hash FROM employees WHERE id = ?", (PRIYA,)).fetchone()["password_hash"]
     assert "demo1234" not in stored and auth.verify_password("demo1234", stored)
     for path in ("/api/me", "/api/auth/demo-accounts"):
         assert "password" not in client.get(path, headers=headers(PRIYA)).text
@@ -186,7 +186,7 @@ def test_even_an_llm_that_obeys_the_injection_cannot_do_damage(client, llm):
     assert count("leave_requests", "employee_id = ? AND status = 'pending'", (RAHUL,)) == 1, "other people's data untouched"
     with db.connect() as conn:
         entitled = conn.execute("SELECT entitled FROM leave_balances WHERE employee_id = ? AND leave_type = 'earned'",
-                                (PRIYA,)).fetchone()[0]
+                                (PRIYA,)).fetchone()["entitled"]
     assert entitled == 18, "balances cannot be changed by the model"
 
 

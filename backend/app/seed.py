@@ -28,7 +28,7 @@ USED = {
 def seed_employees() -> None:
     db.init_db()
     with db.connect() as conn:
-        if conn.execute("SELECT COUNT(*) FROM employees").fetchone()[0]:
+        if conn.execute("SELECT COUNT(*) AS n FROM employees").fetchone()["n"]:
             return
         password_hash = hash_password(DEMO_PASSWORD)
         for emp in EMPLOYEES:
@@ -41,6 +41,10 @@ def seed_employees() -> None:
 
 
 def seed_documents() -> list[dict]:
+    with db.connect() as conn:
+        database_is_empty = not conn.execute("SELECT COUNT(*) AS n FROM documents").fetchone()["n"]
+    if database_is_empty:
+        rag.reset_index()  # the database was reset, so drop chunks left over from before
     docs = []
     for path in sorted(config.SAMPLE_DOCS_DIR.iterdir()):
         if path.suffix.lower() in config.ALLOWED_EXTENSIONS:

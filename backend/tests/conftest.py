@@ -8,6 +8,7 @@ from types import SimpleNamespace as NS
 
 os.environ["DATA_DIR"] = tempfile.mkdtemp(prefix="kb-assistant-test-")
 os.environ["SECRET_KEY"] = "test-secret-key"
+os.environ["DATABASE_URL"] = ""  # tests always use SQLite, never the real Supabase database
 
 import pytest  # noqa: E402
 from fastapi.testclient import TestClient  # noqa: E402
@@ -54,7 +55,7 @@ def user(employee_id: int) -> dict:
 
 def count(table: str, where: str = "1=1", params: tuple = ()) -> int:
     with db.connect() as conn:
-        return conn.execute(f"SELECT COUNT(*) FROM {table} WHERE {where}", params).fetchone()[0]
+        return conn.execute(f"SELECT COUNT(*) AS n FROM {table} WHERE {where}", params).fetchone()["n"]
 
 
 # ---------- a scripted stand-in for Claude ----------

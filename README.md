@@ -11,7 +11,7 @@ Built for the DDL Labs assignment.
 | LLM | Claude (`claude-opus-5-5` by default, set in `.env`) through the Anthropic SDK, with tool calling |
 | Embeddings | `all-MiniLM-L6-v2`, run locally through Chroma's ONNX runtime (no second API key) |
 | Vector store | Chroma (persistent, cosine distance) |
-| Database | SQLite |
+| Database | Supabase (Postgres) when `DATABASE_URL` is set, otherwise a local SQLite file |
 
 ## Run it locally
 
@@ -46,6 +46,16 @@ Sign in with any seeded account. The password for all of them is `demo1234`.
 | arjun.nair@meridianworks.example | IT | |
 | sneha.iyer@meridianworks.example | IT | Has only 1 casual leave day left |
 | karan.patel@meridianworks.example | HR | |
+
+### Using Supabase for the data
+
+By default the app stores employees, logins, leave, tickets, chat history and logs in a local SQLite file. To keep them in Supabase instead:
+
+1. In Supabase open **SQL Editor**, paste all of [`supabase/reset_and_seed.sql`](supabase/reset_and_seed.sql) and run it. It drops the app's ten tables, recreates them with Row Level Security on, and inserts the six demo employees with their leave balances.
+2. In Supabase open **Connect**, copy the **Session pooler** URI, put your database password in it, and set it as `DATABASE_URL` in `backend/.env`.
+3. Run `python -m app.seed` (indexes the sample documents) and start the backend.
+
+The same SQL runs on both databases; `backend/app/db.py` holds the only differences. The vector index stays in local Chroma. Tests always run on SQLite and never touch Supabase.
 
 ### The API key never goes to Git
 
@@ -188,7 +198,7 @@ The scripted LLM replaces only `agent.stream_llm`; the tool layer, database, vec
 - **Heading detection for PDF and TXT is a heuristic** (numbered or ALL-CAPS lines). Unusual layouts fall back to size-based chunks under the previous heading.
 - **Keyword re-rank is simple** (4-letter stems, no BM25). A cross-encoder re-ranker would be better on a larger corpus.
 - **Ingestion is synchronous.** Fine for policy documents; large files should go to a background job.
-- **SQLite and embedded Chroma** suit one server. Several instances would need Postgres with pgvector.
+- **Chroma is embedded and local**, so the vector index lives on one server even when the data is in Supabase. Several instances would need pgvector.
 - **Public holidays are not in the working-day count**, only weekends.
 - **Refusal fallbacks are not enabled.** If Claude's safety system declines a request the user sees a short message; there is no automatic retry on another model.
 - **Chat history keeps answers, not raw tool results.** Each past answer carries a note of the tools and sources behind it; the model searches again when a follow-up needs policy text.
