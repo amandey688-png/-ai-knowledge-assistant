@@ -55,7 +55,9 @@ By default the app stores everything in local files (SQLite and Chroma). With `D
 2. In Supabase open **Connect → Direct → Session pooler**, copy the URI, put your database password in it, and set it as `DATABASE_URL` in `backend/.env`. Or copy only the password and run `python scripts/set_db_password.py`, which writes it into the existing line and tests the connection.
 3. Start the backend. Nothing else needs to be loaded.
 
-`python scripts/build_supabase_sql.py` regenerates the file from the app's schema, its seed data and the documents currently in the database.
+To add the sample data to a project that already has the tables, without deleting anything, run [`supabase/add_sample_data.sql`](supabase/add_sample_data.sql) instead: it creates only what is missing and loads each kind of data only where its tables are still empty.
+
+`python scripts/build_supabase_sql.py` regenerates both files from the app's schema, its seed data and the documents currently in the database.
 
 The same SQL runs on both databases; `backend/app/db.py` and the store functions in `backend/app/rag.py` hold the only differences. Embeddings are computed locally by the same model in both modes. Tests always run on SQLite and never touch Supabase.
 
