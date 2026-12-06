@@ -53,15 +53,25 @@ def read_token(token: str) -> int | None:
         return None
 
 
+# ponytail: employee rows are remembered for a minute per process, so a role change takes up to a minute to
+# apply. Drop the cache (or shorten the time) if employees become editable in the app.
+USER_CACHE_SECONDS = 60
+_users: dict[int, tuple[float, dict]] = {}
+
+
 def current_user(authorization: str | None = Header(default=None)) -> dict:
     token = (authorization or "").removeprefix("Bearer ").strip()
     employee_id = read_token(token) if token else None
     if employee_id is not None:
-        with db.connect() as conn:
+        hit = _users.get(employee_id)
+        if hit and hit[0] > time.monotonic():
+            return dict(hit[1])
+        with db.connect(read_only=True) as conn:
             row = conn.execute(
                 "SELECT id, name, email, department, role, manager_id, is_admin, joined_on "
                 "FROM employees WHERE id = ?", (employee_id,)).fetchone()
         if row:
+            _users[employee_id] = (time.monotonic() + USER_CACHE_SECONDS, dict(row))
             return dict(row)
     raise HTTPException(401, "Not signed in or session expired. Please sign in again.")
 

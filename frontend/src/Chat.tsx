@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState, type FormEvent, type ReactNode } from 'react'
-import { api, streamChat, type Action, type Draft, type Message, type Source, type ToolStep } from './api'
+import { api, cached, load, streamChat, type Action, type Draft, type Message, type Source, type ToolStep } from './api'
 
 type Conversation = { id: number; title: string }
 
@@ -33,7 +33,7 @@ const blank = (role: Message['role'], content: string, id: Message['id']): Messa
   ({ id, role, content, sources: [], tools: [], drafts: [], actions: [] })
 
 export default function Chat() {
-  const [conversations, setConversations] = useState<Conversation[]>([])
+  const [conversations, setConversations] = useState<Conversation[]>(cached<Conversation[]>('/conversations') ?? [])
   const [conversationId, setConversationId] = useState<number | null>(null)
   const [messages, setMessages] = useState<Message[]>([])
   const [input, setInput] = useState('')
@@ -41,7 +41,7 @@ export default function Chat() {
   const [error, setError] = useState('')
   const bottom = useRef<HTMLDivElement>(null)
 
-  const loadConversations = () => api<Conversation[]>('/conversations').then(setConversations).catch(() => {})
+  const loadConversations = () => load<Conversation[]>('/conversations').then(setConversations).catch(() => {})
   useEffect(() => {
     loadConversations()
     // keep the list of chats up to date (for example after chatting in another tab)
@@ -54,8 +54,10 @@ export default function Chat() {
     setError('')
     setConversationId(id)
     if (id === null) return setMessages([])
+    const path = `/conversations/${id}/messages`
+    setMessages(cached<Message[]>(path) ?? [])  // shown at once if opened before, then refreshed
     try {
-      setMessages(await api<Message[]>(`/conversations/${id}/messages`))
+      setMessages(await load<Message[]>(path))
     } catch (e) {
       setError((e as Error).message)
     }

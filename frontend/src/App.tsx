@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useState } from 'react'
-import { api, hasToken, setToken, type User } from './api'
+import { api, cache, hasToken, load, setToken, type User } from './api'
 import Chat from './Chat'
 import { Admin, Documents, Loader, Login, MyRequests } from './Pages'
 
@@ -18,12 +18,19 @@ export default function App() {
 
   const signOut = useCallback(() => {
     setToken('')
+    cache.clear()
     setUser(null)
     setView('chat')
   }, [])
 
   const loadUser = useCallback(() => {
-    api<User>('/me').then(setUser).catch(signOut).finally(() => setChecking(false))
+    api<User>('/me').then((me) => {
+      setUser(me)
+      // fetch every page's data now, so each tab opens instantly
+      const pages = ['/conversations', '/documents', '/my/requests']
+      if (me.is_admin) pages.push('/admin/logs', '/admin/tickets', '/admin/leave-requests')
+      pages.forEach((path) => { load(path).catch(() => {}) })
+    }).catch(signOut).finally(() => setChecking(false))
   }, [signOut])
 
   useEffect(() => { if (hasToken()) loadUser() }, [loadUser])

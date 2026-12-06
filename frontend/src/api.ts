@@ -71,6 +71,12 @@ export async function api<T>(path: string, init: RequestInit = {}): Promise<T> {
   return (await request(path, init)).json()
 }
 
+/** The last answer for each GET path. A page that was seen before is shown at once from here while a fresh
+ *  copy loads in the background. Emptied on sign-out so one employee never sees another's data. */
+export const cache = new Map<string, unknown>()
+export const cached = <T,>(path: string) => cache.get(path) as T | undefined
+export const load = <T,>(path: string) => api<T>(path).then((data) => { cache.set(path, data); return data })
+
 /** Turns a stream of text chunks into parsed Server-Sent Events. Chunks can split anywhere. */
 export function createSSEParser(onEvent: (event: ChatEvent) => void) {
   let buffer = ''

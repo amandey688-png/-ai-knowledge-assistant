@@ -281,7 +281,7 @@ def _keywords(text: str) -> set[str]:
 def _candidates(query: str) -> list[tuple[str, dict, float]]:
     """The nearest chunks by cosine distance: [(text, metadata, distance)]."""
     if db.IS_POSTGRES:
-        with db.connect() as conn:
+        with db.connect(read_only=True) as conn:
             found = db.rows(conn.execute(
                 "SELECT text, document, filename, section, page, "
                 "embedding OPERATOR(extensions.<=>) ?::extensions.vector AS distance "

@@ -1,15 +1,15 @@
 import { useCallback, useEffect, useRef, useState, type FormEvent, type ReactNode } from 'react'
-import { api, setToken, type User } from './api'
+import { api, cache, cached, load as fetchCached, setToken, type User } from './api'
 
 /** Loads data for a page and exposes loading / error / reload, so every page handles them the same way.
  *  The data is fetched again every few seconds while the tab is visible, so pages stay up to date. */
 const LIVE_MS = 4000
 function useLoad<T>(path: string) {
-  const [data, setData] = useState<T | null>(null)
+  const [data, setData] = useState<T | null>(cached<T>(path) ?? null)
   const [error, setError] = useState('')
-  const [loading, setLoading] = useState(true)
+  const [loading, setLoading] = useState(!cache.has(path))
   const load = useCallback(() => {
-    api<T>(path)
+    fetchCached<T>(path)
       .then((d) => { setData(d); setError('') })
       .catch((e: Error) => setError(e.message))
       .finally(() => setLoading(false))

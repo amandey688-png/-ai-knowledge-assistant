@@ -192,18 +192,27 @@ def _postgres_pool():
         from psycopg.rows import dict_row
         from psycopg_pool import ConnectionPool
         # prepare_threshold=None: Supabase's connection pooler does not support prepared statements
-        _pool = ConnectionPool(config.DATABASE_URL, min_size=1, max_size=5, open=True,
+        _pool = ConnectionPool(config.DATABASE_URL, min_size=4, max_size=8, open=True,
                                kwargs={"row_factory": dict_row, "prepare_threshold": None})
         atexit.register(_pool.close)
     return _pool
 
 
 @contextmanager
-def connect():
-    """Yields a connection inside a transaction: commit on success, rollback on any error."""
+def connect(read_only: bool = False):
+    """Yields a connection inside a transaction: commit on success, rollback on any error.
+
+    read_only=True is for code that only runs SELECTs. On Postgres it skips the transaction, which saves the
+    BEGIN and COMMIT round trips: one trip to a distant database instead of three.
+    """
     if IS_POSTGRES:
         with _postgres_pool().connection() as conn:  # commits or rolls back, then returns to the pool
-            yield _PostgresConnection(conn)
+            conn.autocommit = read_only
+            try:
+                yield _PostgresConnection(conn)
+            finally:
+                if read_only:
+                    conn.autocommit = False
         return
     config.DATA_DIR.mkdir(parents=True, exist_ok=True)
     conn = sqlite3.connect(config.DB_PATH, timeout=10)

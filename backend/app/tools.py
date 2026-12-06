@@ -159,7 +159,7 @@ def search_knowledge_base(user, args: SearchInput, ctx: TurnContext) -> dict:
 
 
 def get_employee_profile(user, args: NoInput, ctx: TurnContext) -> dict:
-    with db.connect() as conn:
+    with db.connect(read_only=True) as conn:
         manager = conn.execute("SELECT name, email FROM employees WHERE id = ?", (user["manager_id"],)).fetchone()
     return {"name": user["name"], "email": user["email"], "department": user["department"],
             "role": user["role"], "joined_on": user["joined_on"],
@@ -167,7 +167,7 @@ def get_employee_profile(user, args: NoInput, ctx: TurnContext) -> dict:
 
 
 def get_leave_balance(user, args: LeaveBalanceInput, ctx: TurnContext) -> dict:
-    with db.connect() as conn:
+    with db.connect(read_only=True) as conn:
         balances = leave_balances(conn, user["id"], args.leave_type)
     # totals are computed here so the model never has to add numbers itself
     return {"unit": "working days", "balances": balances,
@@ -175,7 +175,7 @@ def get_leave_balance(user, args: LeaveBalanceInput, ctx: TurnContext) -> dict:
 
 
 def list_my_requests(user, args: NoInput, ctx: TurnContext) -> dict:
-    with db.connect() as conn:
+    with db.connect(read_only=True) as conn:
         leave = db.rows(conn.execute(
             "SELECT id, leave_type, start_date, end_date, days, reason, status FROM leave_requests "
             "WHERE employee_id = ? ORDER BY id DESC LIMIT 20", (user["id"],)))

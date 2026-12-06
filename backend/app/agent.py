@@ -73,7 +73,7 @@ def build_history(conversation_id: int) -> list[dict]:
     sources it cited, so the model can trust its earlier answers. Confirm / cancel outcomes
     are system-event lines too.
     """
-    with db.connect() as conn:
+    with db.connect(read_only=True) as conn:
         recent = db.rows(conn.execute(
             "SELECT role, content, meta FROM (SELECT id, role, content, meta FROM messages WHERE conversation_id = ? "
             "ORDER BY id DESC LIMIT ?) AS recent ORDER BY id", (conversation_id, config.HISTORY_MESSAGES)))

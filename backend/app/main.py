@@ -1,6 +1,7 @@
 """HTTP API. Routes stay thin: check who is calling, validate input, call a module, shape the output."""
 import json
 import logging
+from concurrent.futures import ThreadPoolExecutor
 from contextlib import asynccontextmanager
 
 from fastapi import Depends, FastAPI, File, HTTPException, Request, UploadFile
@@ -37,7 +38,7 @@ async def action_error(_: Request, exc: tools.ActionError):
 
 @app.get("/api/health")
 def health():
-    with db.connect() as conn:
+    with db.connect(read_only=True) as conn:
         conn.execute("SELECT 1")
     return {"status": "ok"}
 
@@ -49,7 +50,7 @@ class LoginIn(BaseModel):
 
 @app.post("/api/auth/login")
 def login(body: LoginIn):
-    with db.connect() as conn:
+    with db.connect(read_only=True) as conn:
         row = conn.execute("SELECT id, password_hash FROM employees WHERE email = ?",
                            (body.email.strip().lower(),)).fetchone()
     # same message for unknown email and wrong password, so emails cannot be probed
@@ -63,7 +64,7 @@ def demo_accounts():
     """Lets the login page list the seeded accounts. Disabled when DEMO_MODE is false."""
     if not config.DEMO_MODE:
         return []
-    with db.connect() as conn:
+    with db.connect(read_only=True) as conn:
         return db.rows(conn.execute("SELECT name, email, department, role, is_admin FROM employees ORDER BY id"))
 
 
@@ -112,7 +113,7 @@ def chat(body: ChatIn, user: dict = Depends(auth.current_user)):
 
 @app.get("/api/conversations")
 def conversations(user: dict = Depends(auth.current_user)):
-    with db.connect() as conn:
+    with db.connect(read_only=True) as conn:
         return db.rows(conn.execute(
             "SELECT id, title, created_at FROM conversations WHERE employee_id = ? ORDER BY id DESC LIMIT 50",
             (user["id"],)))
@@ -120,7 +121,7 @@ def conversations(user: dict = Depends(auth.current_user)):
 
 @app.get("/api/conversations/{conversation_id}/messages")
 def conversation_messages(conversation_id: int, user: dict = Depends(auth.current_user)):
-    with db.connect() as conn:
+    with db.connect(read_only=True) as conn:
         _own_conversation(conn, conversation_id, user)
         stored = conn.execute("SELECT * FROM messages WHERE conversation_id = ? ORDER BY id", (conversation_id,))
         return [agent.message_view(conn, row) for row in stored.fetchall()]
@@ -140,27 +141,34 @@ def cancel_action(action_id: int, user: dict = Depends(auth.current_user)):
 
 @app.get("/api/my/requests")
 def my_requests(user: dict = Depends(auth.current_user)):
-    with db.connect() as conn:
-        uid = (user["id"],)
-        return {
-            "balances": tools.leave_balances(conn, user["id"]),
-            "leave_requests": db.rows(conn.execute(
-                "SELECT id, leave_type, start_date, end_date, days, reason, status, created_at "
-                "FROM leave_requests WHERE employee_id = ? ORDER BY id DESC", uid)),
-            "tickets": db.rows(conn.execute(
-                "SELECT id, category, priority, title, description, status, created_at "
-                "FROM tickets WHERE employee_id = ? ORDER BY id DESC", uid)),
-            "drafts": db.rows(conn.execute(
-                "SELECT id, to_email, subject, body, created_at FROM email_drafts "
-                "WHERE employee_id = ? ORDER BY id DESC LIMIT 20", uid)),
-        }
+    uid = (user["id"],)
+    parts = {
+        "balances": lambda conn: tools.leave_balances(conn, user["id"]),
+        "leave_requests": lambda conn: db.rows(conn.execute(
+            "SELECT id, leave_type, start_date, end_date, days, reason, status, created_at "
+            "FROM leave_requests WHERE employee_id = ? ORDER BY id DESC", uid)),
+        "tickets": lambda conn: db.rows(conn.execute(
+            "SELECT id, category, priority, title, description, status, created_at "
+            "FROM tickets WHERE employee_id = ? ORDER BY id DESC", uid)),
+        "drafts": lambda conn: db.rows(conn.execute(
+            "SELECT id, to_email, subject, body, created_at FROM email_drafts "
+            "WHERE employee_id = ? ORDER BY id DESC LIMIT 20", uid)),
+    }
+
+    def read(query):
+        with db.connect(read_only=True) as conn:
+            return query(conn)
+
+    # the four reads run side by side, so the page waits for one trip to the database instead of four
+    with ThreadPoolExecutor(len(parts)) as pool:
+        return dict(zip(parts, pool.map(read, parts.values())))
 
 
 # ---------- documents ----------
 
 @app.get("/api/documents")
 def list_documents(user: dict = Depends(auth.current_user)):
-    with db.connect() as conn:
+    with db.connect(read_only=True) as conn:
         return db.rows(conn.execute(
             "SELECT d.id, d.filename, d.title, d.file_type, d.version, d.chunk_count, d.status, d.error, "
             "d.uploaded_at, e.name AS uploaded_by FROM documents d LEFT JOIN employees e ON e.id = d.uploaded_by "
@@ -170,7 +178,7 @@ def list_documents(user: dict = Depends(auth.current_user)):
 @app.get("/api/documents/{doc_id}/content")
 def document_content(doc_id: int, user: dict = Depends(auth.current_user)):
     """The readable text of one document, for any signed-in employee."""
-    with db.connect() as conn:
+    with db.connect(read_only=True) as conn:
         row = conn.execute(
             "SELECT d.id, d.title, d.uploaded_at, t.content FROM documents d "
             "JOIN document_text t ON t.doc_id = d.id WHERE d.id = ?", (doc_id,)).fetchone()
@@ -204,7 +212,7 @@ def delete_document(doc_id: int, admin: dict = Depends(auth.require_admin)):
 
 @app.get("/api/admin/logs")
 def admin_logs(limit: int = 200, _: dict = Depends(auth.require_admin)):
-    with db.connect() as conn:
+    with db.connect(read_only=True) as conn:
         return db.rows(conn.execute(
             "SELECT l.id, l.ts, l.tool_name, l.input, l.output, l.status, l.duration_ms, l.conversation_id, "
             "e.name AS employee FROM tool_logs l LEFT JOIN employees e ON e.id = l.employee_id "
@@ -213,7 +221,7 @@ def admin_logs(limit: int = 200, _: dict = Depends(auth.require_admin)):
 
 @app.get("/api/admin/tickets")
 def admin_tickets(_: dict = Depends(auth.require_admin)):
-    with db.connect() as conn:
+    with db.connect(read_only=True) as conn:
         return db.rows(conn.execute(
             "SELECT t.id, e.name AS employee, t.category, t.priority, t.title, t.description, t.status, t.created_at "
             "FROM tickets t JOIN employees e ON e.id = t.employee_id ORDER BY t.id DESC"))
@@ -221,7 +229,7 @@ def admin_tickets(_: dict = Depends(auth.require_admin)):
 
 @app.get("/api/admin/leave-requests")
 def admin_leave_requests(_: dict = Depends(auth.require_admin)):
-    with db.connect() as conn:
+    with db.connect(read_only=True) as conn:
         return db.rows(conn.execute(
             "SELECT r.id, e.name AS employee, r.leave_type, r.start_date, r.end_date, r.days, r.reason, r.status, "
             "r.created_at FROM leave_requests r JOIN employees e ON e.id = r.employee_id ORDER BY r.id DESC"))
