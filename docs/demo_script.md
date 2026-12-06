@@ -44,18 +44,19 @@ cd frontend && npm run dev
 
 ## 5. Multi-step workflow with confirmation (90 s)
 
-- Ask: **Apply for two days of casual leave from 10 December for a family event.**
+- Ask: **I need to take casual leave on 14 and 15 December for a family function.**
+- Point at the steps: leave balance check, policy document search (the 1-working-day notice rule), the leave request waiting for confirmation, and the email draft to the manager marked "not sent".
 - Show the Confirm card. Say: nothing has been saved yet. Show the `leave_requests` table in Supabase: no new row.
 - Press **Confirm**. Show the green card and the line added to the chat. Open **My requests**: the new request says "Waiting for approval" and the casual balance dropped to 7. Show the new row in Supabase.
 - Ask: **My laptop is not charging. Raise an IT ticket and draft an email to my manager.**
 - Point at the steps in one answer: the ticket (needs confirmation) and the email draft marked "not sent". Confirm the ticket.
-- Optional: ask for casual leave on the same dates again and show the overlap message.
+- Ask for casual leave on the same dates again and show the overlap message, then ask for leave on a past date and show that it is rejected.
 
 ## 6. Activity log (45 s)
 
 - Sign in as **Anita Rao**, open **Admin**.
 - Expand a few rows: tool name, who, input, output, status, duration. Show the confirm entry for the leave request.
-- Show the Tickets and Leave requests tabs, which list every employee's requests.
+- Show the Tickets and Leave requests tabs, which list every employee's requests, and the Documents tab with each file's version and chunk count.
 
 ## 7. Unsupported questions (40 s)
 

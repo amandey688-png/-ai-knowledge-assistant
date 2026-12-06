@@ -310,21 +310,23 @@ function pretty(json: string) {
 }
 
 export function Admin() {
-  const [tab, setTab] = useState<'logs' | 'tickets' | 'leave'>('logs')
+  const [tab, setTab] = useState<'logs' | 'tickets' | 'leave' | 'docs'>('logs')
   const logs = useLoad<Log[]>('/admin/logs')
   const tickets = useLoad<Ticket[]>('/admin/tickets')
   const leave = useLoad<Leave[]>('/admin/leave-requests')
-  const reloadAll = () => { logs.reload(); tickets.reload(); leave.reload() }
+  const docs = useLoad<Doc[]>('/documents')
+  const reloadAll = () => { logs.reload(); tickets.reload(); leave.reload(); docs.reload() }
 
   return (
     <main className="page">
       <h1>Admin</h1>
-      <p className="muted">Every tool call the agent makes is recorded here, including rejected ones. Documents are managed on the Documents page.</p>
+      <p className="muted">Every tool call the agent makes is recorded here, including rejected ones. Documents are added and removed on the Documents page.</p>
       <div className="row">
         <div className="tabs" role="tablist">
           <button role="tab" aria-selected={tab === 'logs'} className={tab === 'logs' ? 'on' : ''} onClick={() => setTab('logs')}>Activity log ({logs.data?.length ?? 0})</button>
           <button role="tab" aria-selected={tab === 'tickets'} className={tab === 'tickets' ? 'on' : ''} onClick={() => setTab('tickets')}>Tickets ({tickets.data?.length ?? 0})</button>
           <button role="tab" aria-selected={tab === 'leave'} className={tab === 'leave' ? 'on' : ''} onClick={() => setTab('leave')}>Leave requests ({leave.data?.length ?? 0})</button>
+          <button role="tab" aria-selected={tab === 'docs'} className={tab === 'docs' ? 'on' : ''} onClick={() => setTab('docs')}>Documents ({docs.data?.length ?? 0})</button>
         </div>
         <button className="btn small" onClick={reloadAll}>Refresh</button>
       </div>
@@ -352,6 +354,24 @@ export function Admin() {
       )}
       {tab === 'tickets' && <Status loading={tickets.loading} error={tickets.error}><TicketTable rows={tickets.data ?? []} showEmployee /></Status>}
       {tab === 'leave' && <Status loading={leave.loading} error={leave.error}><LeaveTable rows={leave.data ?? []} showEmployee /></Status>}
+      {tab === 'docs' && (
+        <Status loading={docs.loading} error={docs.error} empty={docs.data?.length === 0 && 'No documents yet.'}>
+          <div className="table-wrap panel">
+            <table>
+              <thead><tr><th>Document</th><th>File</th><th>Version</th><th>Chunks</th><th>Uploaded</th><th>By</th><th>Status</th></tr></thead>
+              <tbody>
+                {docs.data?.map((d) => (
+                  <tr key={d.id}>
+                    <td><strong>{d.title}</strong></td><td>{d.filename}</td><td className="num">{d.version}</td>
+                    <td className="num">{d.chunk_count}</td><td>{when(d.uploaded_at)}</td><td>{d.uploaded_by ?? 'Company'}</td>
+                    <td><Pill value={d.status} /></td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          </div>
+        </Status>
+      )}
     </main>
   )
 }

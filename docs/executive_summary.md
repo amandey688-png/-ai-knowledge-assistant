@@ -22,7 +22,7 @@ Leave balances and counts are computed in SQL, never by the model. Model, databa
 
 ## Test results
 
-The backend suite has 193 automated tests covering sanity, chunking, retrieval quality with real embeddings, validation, confirmation workflows, security and agent behaviour. One test scripts a model that obeys the malicious document and proves it still cannot write or approve anything. Nine further tests run the demo scenarios against the real model.
+The backend suite has 193 automated tests covering sanity, chunking, retrieval quality with real embeddings, validation, confirmation workflows, security and agent behaviour. One test scripts a model that obeys the malicious document and proves it still cannot write or approve anything. Eleven further tests run the demo scenarios against the real model.
 
 ## Challenges
 

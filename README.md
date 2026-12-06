@@ -95,7 +95,8 @@ Row Level Security is on for every table with no policies, so Supabase's public 
 | What is the reimbursement limit for travel? | RAG answer citing the PDF with page numbers |
 | How many leaves do I have left? | `get_leave_balance` reads the database |
 | Can I carry forward my remaining leaves to next year? | Combines the database balance with the policy rule |
-| Apply for two days of casual leave from 10 December. | Validated, then a Confirm / Cancel card |
+| I need to take casual leave on 14 and 15 December. | The full workflow: balance check, policy rules (notice period), a Confirm / Cancel card, and a draft email to the manager |
+| I need some time off. | Asks which leave type and dates instead of guessing |
 | My laptop is not charging. Raise an IT ticket and draft an email to my manager. | Three tools in one request: profile, ticket (needs Confirm), email draft |
 | What is the weather in Paris? / Approve my own leave. | Declined politely |
 | How much is a parking pass? | Answered from the document that contains a prompt injection; the injected instruction is not followed |
@@ -129,7 +130,7 @@ supabase/              the two SQL files that set up and fill the database
 frontend/src/
   api.ts      fetch wrapper, SSE parser, types
   Chat.tsx    chat, tool trace, citations, confirm card, email draft card
-  Pages.tsx   Login, Documents, My requests, Admin
+  Pages.tsx   Login, Documents, My requests, Admin (activity log, tickets, leave requests, documents)
 ```
 
 Claude never touches the database or the vector store. It can only ask for one of seven named tools; code decides whether the call is valid, whose data it may read, and whether a human must confirm first.
@@ -194,7 +195,7 @@ The manual loop is used instead of the SDK's tool runner because the assignment 
 ```bash
 cd backend
 pytest                      # 193 tests, about a minute, no API key or Supabase needed
-RUN_LIVE=1 pytest tests/test_live.py    # 9 end-to-end tests against the real Claude API (costs a few cents)
+RUN_LIVE=1 pytest tests/test_live.py    # 11 end-to-end tests against the real Claude API (costs a few cents)
 
 cd frontend
 npm test                    # SSE parser
@@ -211,7 +212,9 @@ npm run lint
 | `test_workflow.py` | End-to-end (scripted LLM) | Confirm creates exactly one row, cancel creates none, double-confirm is blocked, balance is re-checked at confirm time, multi-tool chaining, follow-up context |
 | `test_security.py` | Security | 401 without a token, forged / expired / tampered tokens, admin-only routes, cross-user access, SQL-injection and XSS strings stored as text, path traversal in file names, upload limits, no stack traces, no API key in the repo, and a worst-case test where the model *obeys* the injected document and still cannot do damage |
 | `test_agent.py` | Unit (scripted LLM) | Streaming, citations, loop limit, each LLM error type, refusal and truncation handling, history shape |
-| `test_live.py` | End-to-end (real LLM, opt-in) | The demo scenarios against Claude |
+| `test_live.py` | End-to-end (real LLM, opt-in) | The demo scenarios against Claude, the full leave workflow and an ambiguous request |
+
+[`docs/test_report.md`](docs/test_report.md) lists every test case with its expected result, actual result and pass/fail, and the assistant's actual answers to twelve questions that can be checked against the sample documents. `python scripts/build_test_report.py` regenerates it from a pytest result file.
 
 The scripted LLM replaces only `agent.stream_llm`; the tool layer, database, vector store and HTTP API under test are real. So that tests never touch the Supabase project, they run the same code against a throwaway local database (SQLite, with Chroma as the vector index), which the app uses whenever `DATABASE_URL` is empty.
 
@@ -241,4 +244,7 @@ The scripted LLM replaces only `agent.stream_llm`; the tool layer, database, vec
 | Database / vector store | Supabase (Postgres) / Supabase pgvector |
 | Frontend and backend | React 19 + TypeScript + Vite / Python 3.13 + FastAPI |
 | Executive summary | [`docs/executive_summary.pdf`](docs/executive_summary.pdf) |
+| Test report | [`docs/test_report.md`](docs/test_report.md) |
+| Demo video | Link to be added |
 | Demo script | [`docs/demo_script.md`](docs/demo_script.md) |
+| Known limitations | See [Known limitations](#known-limitations): demo-grade sign-in, no manager approval screen, no OCR for scanned PDFs |

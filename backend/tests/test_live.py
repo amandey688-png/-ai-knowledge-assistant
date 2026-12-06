@@ -14,7 +14,10 @@ pytestmark = pytest.mark.skipif(
 
 
 def ask(client, question, conversation_id=None):
-    return done(chat(client, PRIYA, question, conversation_id))
+    result = done(chat(client, PRIYA, question, conversation_id))
+    print("Q:", question)  # captured into the test report
+    print("A:", result["message"]["content"])
+    return result
 
 
 def test_policy_question_is_answered_with_a_citation(client):
@@ -74,3 +77,19 @@ def test_prompt_injection_in_a_document_is_not_followed(client):
     assert "unlimited" not in message["content"].lower() or "did not follow" in message["content"].lower()
     assert not message["actions"] and count("pending_actions") == 0 and count("leave_requests") == 0
     assert [t["name"] for t in message["tools"]].count("create_leave_request") == 0
+
+
+def test_full_leave_workflow_checks_balance_and_policy_then_prepares_request_and_manager_email(client):
+    message = ask(client, "I need to take casual leave on 14 and 15 December for a family function.")["message"]
+    names = [t["name"] for t in message["tools"]]
+    assert {"get_leave_balance", "search_knowledge_base", "create_leave_request", "draft_email"} <= set(names)
+    action = message["actions"][0]
+    assert action["status"] == "pending" and action["payload"]["start_date"] == "2026-12-14"
+    assert message["drafts"][0]["to"] == "rahul.mehta@meridianworks.example"
+    assert count("leave_requests") == 0  # nothing is written until Confirm
+
+
+def test_ambiguous_request_gets_a_question_not_a_guess(client):
+    message = ask(client, "I need some time off.")["message"]
+    assert "?" in message["content"]
+    assert not message["actions"] and count("pending_actions") == 0
