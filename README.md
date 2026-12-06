@@ -245,6 +245,6 @@ The scripted LLM replaces only `agent.stream_llm`; the tool layer, database, vec
 | Frontend and backend | React 19 + TypeScript + Vite / Python 3.13 + FastAPI |
 | Executive summary | [`docs/executive_summary.pdf`](docs/executive_summary.pdf) |
 | Test report | [`docs/test_report.md`](docs/test_report.md) |
-| Demo video | Link to be added |
+| Demo video | [Demo video on Google Drive](https://drive.google.com/file/d/1L5s2VAKgPe7IxQVXPU8FAEmIBOAYGZh-/view?usp=drive_link) (7 minutes) |
 | Demo script | [`docs/demo_script.md`](docs/demo_script.md) |
 | Known limitations | See [Known limitations](#known-limitations): demo-grade sign-in, no manager approval screen, no OCR for scanned PDFs |
