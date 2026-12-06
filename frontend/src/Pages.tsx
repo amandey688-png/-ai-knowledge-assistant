@@ -19,10 +19,15 @@ function useLoad<T>(path: string) {
 
 function Status({ loading, error, empty, children }: { loading: boolean; error: string; empty?: string | false; children: ReactNode }) {
   if (error) return <div className="banner error" role="alert">{error}</div>
-  if (loading) return <p className="muted">Loading…</p>
+  if (loading) return <Loader />
   if (empty) return <p className="muted">{empty}</p>
   return <>{children}</>
 }
+
+/** The one loading indicator used everywhere: three bouncing dots and a label. */
+export const Loader = ({ label = 'Loading' }: { label?: string }) => (
+  <div className="loader" role="status"><span className="bounce" aria-hidden="true"><i /><i /><i /></span>{label}</div>
+)
 
 const Pill = ({ value }: { value: string }) => <span className={'pill ' + value}>{value.replace('_', ' ')}</span>
 const when = (iso: string) => new Date(iso).toLocaleString([], { dateStyle: 'medium', timeStyle: 'short' })
@@ -56,8 +61,19 @@ export function Login({ onSignedIn }: { onSignedIn: () => void }) {
 
   return (
     <main className="login">
-      <h1>Meridian Works Assistant</h1>
-      <p className="muted">Policy answers with sources, plus leave requests and tickets you confirm before they are saved.</p>
+      <section className="login-hero">
+        <div className="logo-mark big-mark" aria-hidden="true" />
+        <h1>Meridian Works <span>Assistant</span></h1>
+        <p>Your workplace questions answered, and your requests handled, in one place.</p>
+        <ul>
+          <li>Policy answers with the source shown</li>
+          <li>Your own leave balance and requests</li>
+          <li>Leave requests and tickets, saved only when you confirm</li>
+        </ul>
+      </section>
+      <section className="login-side">
+      <h2>Sign in</h2>
+      <p className="muted">Use your work email to continue.</p>
       <form className="panel form" onSubmit={signIn}>
         <label htmlFor="email">Work email</label>
         <input id="email" type="email" required autoComplete="username" value={email} onChange={(e) => setEmail(e.target.value)} />
@@ -79,6 +95,7 @@ export function Login({ onSignedIn }: { onSignedIn: () => void }) {
           </div>
         </div>
       )}
+      </section>
     </main>
   )
 }

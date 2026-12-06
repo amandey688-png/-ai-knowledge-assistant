@@ -108,7 +108,7 @@ export default function Chat() {
   return (
     <div className="chat-layout">
       <aside className="history">
-        <button className="btn" onClick={() => open(null)} disabled={busy}>New chat</button>
+        <button className="btn primary new-chat" onClick={() => open(null)} disabled={busy}>New chat</button>
         <div className="label">Recent</div>
         {conversations.length === 0 && <p className="muted small">No conversations yet.</p>}
         {conversations.map((c) => (
@@ -156,7 +156,7 @@ function MessageView({ message, live, onActionResolved }: {
       {message.tools.length > 0 && <ToolTrace tools={message.tools} />}
       {message.content
         ? <div className="answer">{withCitations(message.content)}</div>
-        : live && <div className="thinking">Thinking<span className="dots" /></div>}
+        : live && <div className="thinking" role="status"><span className="bounce" aria-hidden="true"><i /><i /><i /></span><span className="shimmer">Thinking</span></div>}
       {message.actions.map((a) => <ActionCard key={a.id} action={a} onResolved={(r) => onActionResolved(message.id, r)} />)}
       {message.drafts.map((d) => <DraftCard key={d.id} draft={d} />)}
       {message.sources.length > 0 && <Sources sources={message.sources} />}

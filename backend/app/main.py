@@ -39,7 +39,7 @@ async def action_error(_: Request, exc: tools.ActionError):
 def health():
     with db.connect() as conn:
         conn.execute("SELECT 1")
-    return {"status": "ok", "model": config.MODEL}
+    return {"status": "ok"}
 
 
 class LoginIn(BaseModel):

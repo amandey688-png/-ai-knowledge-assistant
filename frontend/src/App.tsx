@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useState } from 'react'
 import { api, hasToken, setToken, type User } from './api'
 import Chat from './Chat'
-import { Admin, Documents, Login, MyRequests } from './Pages'
+import { Admin, Documents, Loader, Login, MyRequests } from './Pages'
 
 type View = 'chat' | 'documents' | 'requests' | 'admin'
 const VIEWS: { id: View; label: string; adminOnly?: boolean }[] = [
@@ -32,13 +32,21 @@ export default function App() {
     return () => window.removeEventListener('session-expired', signOut)
   }, [signOut])
 
-  if (checking) return <p className="muted center">Loading…</p>
-  if (!user) return <Login onSignedIn={loadUser} />
+  if (checking) {
+    return (
+      <div className="splash" role="status">
+        <div className="logo-mark big-mark" aria-hidden="true" />
+        <div className="splash-name">Meridian Works <span>Assistant</span></div>
+        <Loader label="Getting things ready" />
+      </div>
+    )
+  }
+  if (!user) return <Login onSignedIn={() => { setChecking(true); loadUser() }} />
 
   return (
     <div className="shell">
       <header className="topbar">
-        <div className="brand">Meridian Works <span>Assistant</span></div>
+        <div className="brand"><div className="logo-mark" aria-hidden="true" />Meridian Works <span>Assistant</span></div>
         <nav aria-label="Main">
           {VIEWS.filter((v) => !v.adminOnly || user.is_admin).map((v) => (
             <button key={v.id} className={view === v.id ? 'on' : ''} aria-current={view === v.id ? 'page' : undefined}
@@ -46,6 +54,7 @@ export default function App() {
           ))}
         </nav>
         <div className="who">
+          <div className="avatar" aria-hidden="true">{user.name.split(' ').map((w) => w[0]).join('').slice(0, 2)}</div>
           <div><strong>{user.name}</strong><div className="muted small">{user.role} · {user.department}</div></div>
           <button className="btn small" onClick={signOut}>Sign out</button>
         </div>
