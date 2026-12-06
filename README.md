@@ -51,11 +51,11 @@ Sign in with any seeded account. The password for all of them is `demo1234`.
 
 By default the app stores everything in local files (SQLite and Chroma). With `DATABASE_URL` set it stores everything in Supabase instead: employees, logins, leave, tickets, chat history, logs, and the knowledge base itself (document chunks with their embeddings in a pgvector `chunks` table, and the original files in `document_files`). Nothing is then written to disk.
 
-1. In Supabase open **SQL Editor**, paste all of [`supabase/reset_and_seed.sql`](supabase/reset_and_seed.sql) and run it. **It deletes everything in the project's `public` schema**, creates the app's tables with Row Level Security on, and inserts the six demo employees with their leave balances.
+1. In Supabase open **SQL Editor**, paste all of [`supabase/reset_and_seed.sql`](supabase/reset_and_seed.sql) and run it. **It deletes everything in the project's `public` schema**, then creates the app's tables with Row Level Security on and loads everything: the six demo employees and their leave balances, sample leave requests, tickets, email drafts, chats and log entries for every employee, and the six policy documents with their text, search chunks, embeddings and original files.
 2. In Supabase open **Connect → Direct → Session pooler**, copy the URI, put your database password in it, and set it as `DATABASE_URL` in `backend/.env`. Or copy only the password and run `python scripts/set_db_password.py`, which writes it into the existing line and tests the connection.
-3. Run `python -m app.seed` (loads the sample documents into Supabase) and start the backend.
+3. Start the backend. Nothing else needs to be loaded.
 
-The SQL file and `python -m app.seed` also add sample activity for every employee (past leave requests, tickets, email drafts, chats and log entries), so My requests, the chat list and the Admin view are not empty. It is skipped when requests already exist.
+`python scripts/build_supabase_sql.py` regenerates the file from the app's schema, its seed data and the documents currently in the database.
 
 The same SQL runs on both databases; `backend/app/db.py` and the store functions in `backend/app/rag.py` hold the only differences. Embeddings are computed locally by the same model in both modes. Tests always run on SQLite and never touch Supabase.
 
